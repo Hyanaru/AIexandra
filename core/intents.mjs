@@ -1,0 +1,129 @@
+import { extractWhen, normalize } from "./time.mjs";
+
+const LEAD =
+  /^(?:per favore[, ]+|puoi |vorrei |mi )?(?:(?:imposta|crea|metti|aggiungi|programma|fissa|segna|inserisci)\s+(?:una |un |l'|il |lo )?)?/;
+
+export function parseIntent(input, now = new Date(), timeZone = "Europe/Rome") {
+  const raw = String(input ?? "").trim();
+  const text = normalize(raw);
+  if (!text) return { type: "chat", text: raw };
+
+  const send = parseSend(text);
+  if (send) return send;
+
+  if (isListAlarms(text)) return { type: "list_alarms" };
+  if (isListEvents(text)) return { type: "list_events", scope: eventScope(text) };
+
+  const cancelAlarm = text.match(
+    /^(?:cancella|elimina|togli|disattiva)\s+(?:la |l')?sveglia(?:\s+(?:delle|della|di|alle))?\s+(.+)$/,
+  );
+  if (cancelAlarm) return { type: "cancel_alarm", query: cleanupQuery(cancelAlarm[1]) };
+
+  const cancelEvent = text.match(
+    /^(?:cancella|elimina|togli)\s+(?:l'|il |lo )?(?:evento|appuntamento)\s+(.+)$/,
+  );
+  if (cancelEvent) return { type: "cancel_event", query: cleanupQuery(cancelEvent[1]) };
+
+  if (isAlarmCommand(text) && !isEventCommand(text)) {
+    const when = extractWhen(text, now, timeZone);
+    if (!when) return { type: "need_time", kind: "alarm" };
+    return {
+      type: "add_alarm",
+      at: when.at.toISOString(),
+      label: alarmLabel(text, when.phrases),
+    };
+  }
+
+  if (isEventCommand(text)) {
+    const when = extractWhen(text, now, timeZone);
+    if (!when) return { type: "need_time", kind: "event" };
+    const title = eventTitle(text, when.phrases);
+    if (!title) return { type: "need_title" };
+    return { type: "add_event", at: when.at.toISOString(), title };
+  }
+
+  return { type: "chat", text: raw };
+}
+
+function parseSend(text) {
+  const match = text.match(
+    /^(?:per favore[, ]+|puoi )?(?:manda(?:re)?|invia(?:re)?|scrivi|messaggia(?:re)?)\s+(?:un |il )?messaggio\s+(?:su |via )?(whatsapp|whats app|wa|telegram|tg)\s+(?:a\s+)?(.+)$/,
+  );
+  const short = text.match(
+    /^(?:per favore[, ]+|puoi )?(?:manda(?:re)?|invia(?:re)?|scrivi|messaggia(?:re)?)\s+(?:un |il |su |via )*(whatsapp|whats app|wa|telegram|tg)\s+(?:a\s+)?(.+)$/,
+  );
+  const found = match || short;
+  if (!found) return null;
+  const channel = found[1].startsWith("w") || found[1] === "wa" ? "whatsapp" : "telegram";
+  const rest = found[2].trim();
+  const split = rest.split(/\s+(?:dicendo|con testo|testo)\s+|:\s+| - /);
+  if (split.length < 2) {
+    return { type: "need_message", channel };
+  }
+  const target = split[0].trim();
+  const message = split.slice(1).join(": ").trim();
+  if (!message) return { type: "need_message", channel };
+  return { type: "send", channel, target, message };
+}
+
+function isListAlarms(text) {
+  return /^(?:che |quali |mostra |elenco |lista )?(?:le )?sveglie\b/.test(text);
+}
+
+function isListEvents(text) {
+  return (
+    /^(?:cosa|che cosa|che) ho\b/.test(text) ||
+    /^(?:mostra|elenco|lista)\s+(?:gli |l')?(?:eventi|agenda|calendario)\b/.test(text) ||
+    /^(?:agenda|calendario|eventi)\b/.test(text)
+  );
+}
+
+function eventScope(text) {
+  if (text.includes("dopodomani")) return "day-after";
+  if (text.includes("domani")) return "tomorrow";
+  if (text.includes("oggi")) return "today";
+  if (/^(?:agenda|calendario|eventi)\b/.test(text) && !text.includes("tutti")) return "upcoming";
+  return "upcoming";
+}
+
+function isAlarmCommand(text) {
+  return /^(?:per favore[, ]+|puoi |vorrei )?(?:(?:imposta|crea|metti|aggiungi|programma|fissa)\s+(?:una |un )?)?(?:sveglia|svegliami|allarme|ricordami)\b/.test(
+    text,
+  );
+}
+
+function isEventCommand(text) {
+  return /^(?:per favore[, ]+|puoi |vorrei )?(?:(?:aggiungi|crea|metti|inserisci|fissa|segna|programma)\b.{0,48}\b(?:evento|appuntamento|calendario|agenda)\b|(?:un |una )?(?:evento|appuntamento)\b)/.test(
+    text,
+  );
+}
+
+function alarmLabel(text, phrases) {
+  let rest = stripPhrases(text, phrases).replace(LEAD, "").trim();
+  rest = rest.replace(/^(?:sveglia|svegliami|allarme|ricordami)\b/, "").trim();
+  rest = rest.replace(/^(?:per|di|che)\s+/, "").trim();
+  rest = rest.replace(/^(?:la|il|lo|l')\s*/, "").trim();
+  rest = rest.replace(/^[,:\- ]+|[,:\- ]+$/g, "").trim();
+  return rest || "Sveglia";
+}
+
+function eventTitle(text, phrases) {
+  let rest = stripPhrases(text, phrases);
+  rest = rest.replace(LEAD, "");
+  rest = rest.replace(/^(?:in calendario|in agenda|sul calendario|sull'agenda)\b/, "");
+  rest = rest.replace(/^(?:un |una )?(?:evento|appuntamento)\b/, "");
+  rest = rest.replace(/\b(?:in calendario|in agenda|sul calendario)\b/g, "");
+  rest = rest.replace(/^(?:chiamato|dal titolo|di)\s+/, "");
+  rest = rest.replace(/^[,:\- ]+|[,:\- ]+$/g, "").replace(/\s+/g, " ").trim();
+  return rest;
+}
+
+function stripPhrases(text, phrases) {
+  let rest = text;
+  for (const phrase of phrases) rest = rest.replace(phrase, " ");
+  return rest.replace(/\s+/g, " ").trim();
+}
+
+function cleanupQuery(query) {
+  return query.replace(/^(?:delle|della|di|alle)\s+/, "").trim();
+}
