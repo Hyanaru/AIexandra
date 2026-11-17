@@ -98,7 +98,7 @@ console.log("  openclaw plugins install @openclaw/whatsapp");
 console.log("  openclaw channels login --channel whatsapp");
 console.log("  openclaw gateway");
 if (telegram) {
-  console.log("Telegram è nel config. In Casa imposta TELEGRAM_TRANSPORT=openclaw, altrimenti i due programmi si contendono lo stesso bot.");
+  console.log("Telegram è nel config. In A.I.exandra imposta TELEGRAM_TRANSPORT=openclaw, altrimenti i due programmi si contendono lo stesso bot.");
 }
 
 function readEnv(file) {

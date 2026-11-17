@@ -1,28 +1,28 @@
-# Casa
+# A.I.exandra
 
-Assistente sul portatile con RTX 3050 da 4 GB. La chat parla con Qwen 2.5 3B tramite Ollama, in locale. Sveglie e calendario stanno sul PC. WhatsApp e Telegram passano da OpenClaw, così dal telefono raggiungi lo stesso assistente senza tenere aperta la pagina.
+Dashboard sul portatile con RTX 3050 da 4 GB. La chat parla con Qwen 2.5 3B tramite Ollama, in locale. Sveglie e calendario stanno sul PC. WhatsApp e Telegram passano da OpenClaw.
 
-Il portatile deve restare acceso. Una sveglia qui non è la sveglia di Android: arriva nella chat, e su Telegram o WhatsApp se li hai collegati.
+Il portatile deve restare acceso e collegato all’alimentatore. Una sveglia di A.I.exandra non è la sveglia di Android: arriva nella dashboard e, se li hai collegati, su Telegram o WhatsApp.
 
-## Avvio su Windows
+La cartella del progetto su questo PC è:
 
-Installa [Node.js 22](https://nodejs.org/) e [Ollama](https://ollama.com/). Poi, in PowerShell, nella cartella del progetto:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\avvia.ps1
+```text
+C:\percorso\AIexandra
 ```
 
-Lo script crea `.env`, stampa il codice di accesso, scarica `qwen2.5:3b` e apre la porta 47821. Sul portatile apri `http://127.0.0.1:47821`. Se cambi `APP_TOKEN`, riavvia il programma: il codice viene letto a ogni richiesta.
+I comandi qui sotto usano quel percorso. La finestra di PowerShell che avvia il programma va lasciata aperta.
 
-Dal telefono, sulla stessa Wi-Fi, usa l’indirizzo che compare nella scheda Agenda, per esempio `http://192.168.1.20:47821`. Inserisci il codice di `APP_TOKEN`.
+## Cosa sa fare
 
-## Dal di fuori di casa
+- Risponde in italiano con Qwen 2.5 3B, sul portatile, senza inviare la chat a un servizio esterno.
+- Crea, elenca e cancella sveglie. All’ora prevista scrive in dashboard e, se configurati, su Telegram e WhatsApp.
+- Crea, elenca e cancella eventi di calendario, in ora di Roma.
+- Pubblica il calendario su `/api/calendar.ics`, così il telefono può iscriversi.
+- Invia un WhatsApp o un messaggio Telegram quando glielo chiedi in chat.
+- Riceve le stesse richieste da Telegram e, con OpenClaw, da WhatsApp.
+- Si apre dal telefono sulla stessa Wi-Fi, porta 47821, dopo il codice `APP_TOKEN`.
 
-WhatsApp e Telegram non hanno bisogno di una porta sul router: il portatile esce lui verso i loro server.
-
-La pagina web, da fuori casa, sì. Nel router inoltra solo TCP 47821 verso l’IP fisso del portatile. Non inoltrare la porta 18789 di OpenClaw: quel gateway può eseguire comandi. Tieni un `APP_TOKEN` lungo e non pubblicare il link.
-
-## Frasi che esegue subito
+Frasi che esegue subito, senza passare dal modello:
 
 - `sveglia alle 7:30`
 - `sveglia tra 15 minuti`
@@ -36,33 +36,119 @@ La pagina web, da fuori casa, sì. Nel router inoltra solo TCP 47821 verso l’I
 - `manda un whatsapp a +393331234567 dicendo arrivo tra dieci minuti`
 - `scrivi su telegram a @marco: porto il pane`
 
-Le altre frasi vanno a Qwen. Il contesto è 4096 token: sui 4 GB di VRAM un contesto da 64k non ci sta.
+Le altre frasi vanno a Qwen.
 
-Il calendario del telefono può iscriversi a `http://IP-DEL-PC:47821/api/calendar.ics?token=IL_CODICE`.
+## 1. Installa i programmi, una volta sola
 
-## Telegram
+1. Installa [Node.js 22](https://nodejs.org/). Chiudi e riapri PowerShell, poi controlla:
 
-1. Su Telegram apri `@BotFather`, crea un bot, copia il token.
-2. Scrivi al bot `/start`, poi scopri il tuo id con `@userinfobot`.
-3. In `.env`:
-
+```powershell
+node -v
+npm -v
 ```
-TELEGRAM_BOT_TOKEN=il-token
+
+2. Installa [Ollama](https://ollama.com/). Chiudi e riapri PowerShell, poi controlla:
+
+```powershell
+ollama --version
+```
+
+## 2. Controlla la cartella
+
+```powershell
+cd "C:\percorso\AIexandra"
+dir package.json
+```
+
+Deve comparire `package.json`. Se PowerShell dice che il percorso non esiste, crea la cartella sul Desktop e mettici i file del progetto prima di continuare. OneDrive a volte blocca i file mentre sincronizza: se `npm install` fallisce con un errore di file in uso, metti in pausa la sincronizzazione di quella cartella e rilancia.
+
+## 3. Crea il file .env
+
+Il file esempio è `.env.example`, nella stessa cartella. Non contiene segreti veri.
+
+```powershell
+cd "C:\percorso\AIexandra"
+Copy-Item .env.example .env
+notepad .env
+```
+
+Salva e chiudi il Blocco note. Come minimo cambia `APP_TOKEN`: è il codice della dashboard. Le altre variabili hanno già un valore usabile per l’avvio solo con Ollama. Telegram e WhatsApp si compilano nei passi 6 e 7.
+
+| Variabile | A cosa serve | Valore per partire |
+| --- | --- | --- |
+| `APP_TOKEN` | Codice di accesso a dashboard e calendario. Obbligatorio. | Una stringa lunga tua, non quella dell’esempio. |
+| `OLLAMA_HOST` | Dove risponde Ollama. | `http://127.0.0.1:11434` |
+| `OLLAMA_MODEL` | Modello locale. | `qwen2.5:3b` |
+| `OLLAMA_NUM_CTX` | Memoria di contesto. Su 4 GB di VRAM resta 4096. | `4096` |
+| `PORT` | Porta della dashboard. | `47821` |
+| `TZ` | Fuso di sveglie ed eventi. | `Europe/Rome` |
+| `CASA_DATA_PATH` | File JSON di sveglie, eventi e messaggi. | `C:/percorso/AIexandra/data/casa.json` |
+| `TELEGRAM_BOT_TOKEN` | Token del bot, da `@BotFather`. Vuoto se non usi Telegram. | vuoto |
+| `TELEGRAM_ALLOWED_USER_IDS` | Id numerici autorizzati, separati da virgola. | vuoto |
+| `TELEGRAM_TRANSPORT` | `direct` lo legge A.I.exandra. `openclaw` lo legge OpenClaw. | `direct` |
+| `WHATSAPP_NOTIFY_TO` | Numero che riceve le sveglie, con prefisso. | vuoto |
+| `WHATSAPP_ALLOW_FROM` | Numero autorizzato a scrivere all’assistente. | vuoto |
+| `OPENCLAW_BIN` | Comando di OpenClaw. | `openclaw` |
+| `OPENCLAW_GATEWAY_TOKEN` | Codice del gateway OpenClaw. Se lo lasci vuoto, `scripts\configura-openclaw.mjs` ne scrive uno. | vuoto |
+
+Se cambi `APP_TOKEN` o un’altra variabile, ferma la finestra con Ctrl+C e rilancia lo script del passo 4. Il programma legge `.env` all’avvio.
+
+## 4. Primo avvio e avvii successivi
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "C:\percorso\AIexandra\scripts\avvia.ps1"
+```
+
+Lo script entra in quella cartella, crea `.env` dal file esempio se manca, installa le dipendenze, scarica `qwen2.5:3b`, apre la porta TCP 47821 nel firewall di Windows e avvia la dashboard. La prima volta il download del modello richiede alcuni minuti.
+
+Quando in finestra compare l’avvio di Next, sul portatile apri:
+
+```text
+http://127.0.0.1:47821
+```
+
+Inserisci il valore di `APP_TOKEN`. Per spegnere A.I.exandra, nella finestra di PowerShell premi Ctrl+C. Per riaccenderla, rilancia lo stesso comando.
+
+Se lo script dice che Ollama non è nel PATH, installa Ollama, apri una PowerShell nuova e rilancia. Se il telefono non si collega, rilancia lo script da una PowerShell aperta come amministratore, così può creare la regola firewall `A.I.exandra 47821`.
+
+## 5. Dal telefono, stessa Wi-Fi
+
+Nella scheda Agenda compare un indirizzo del tipo `http://192.168.1.20:47821`. Aprilo dal telefono e inserisci lo stesso `APP_TOKEN`. Telefono e portatile devono essere sulla stessa rete.
+
+Il calendario del telefono può iscriversi a:
+
+```text
+http://IP-DEL-PC:47821/api/calendar.ics?token=IL_TUO_APP_TOKEN
+```
+
+Sostituisci IP e codice. Il link contiene il codice di accesso: non inviarlo in una chat.
+
+## 6. Telegram
+
+1. Su Telegram apri `@BotFather`, invia `/newbot`, scegli nome e username, copia il token.
+2. Apri una chat con il bot appena creato e invia `/start`.
+3. Apri `@userinfobot` e copia il tuo id numerico.
+4. In `.env` compila:
+
+```text
+TELEGRAM_BOT_TOKEN=il-token-di-botfather
 TELEGRAM_ALLOWED_USER_IDS=il-tuo-id
 TELEGRAM_TRANSPORT=direct
 ```
 
-4. Riavvia Casa. Scrivi al bot come nella pagina.
+5. Ferma A.I.exandra con Ctrl+C e rilancia `scripts\avvia.ps1`.
+6. Scrivi al bot le stesse frasi della dashboard, per esempio `sveglia alle 7:30`.
 
-`direct` fa il polling dentro Casa. Se poi attivi lo stesso bot anche in OpenClaw, uno dei due smette di ricevere. In quel caso metti `TELEGRAM_TRANSPORT=openclaw`.
+`direct` fa il polling dentro A.I.exandra. Se lo stesso bot è attivo anche in OpenClaw, uno dei due smette di ricevere. In quel caso metti `TELEGRAM_TRANSPORT=openclaw` e tieni acceso il gateway. Il bot scrive solo a chi ha già aperto la chat con lui. Per scrivere a un numero qualsiasi usa WhatsApp.
 
-Il bot Telegram scrive solo a chi ha già aperto la chat con lui. Per scrivere a un numero qualsiasi usa WhatsApp.
+## 7. WhatsApp, con OpenClaw
 
-## WhatsApp con OpenClaw
+WhatsApp non parte da solo. Serve OpenClaw, un QR e un numero. Meglio un numero dedicato. Con il tuo numero personale puoi usare la chat con te stesso.
 
-OpenClaw tiene la sessione WhatsApp sul portatile, con un QR. Meglio un numero dedicato. Con il tuo numero personale funziona la chat con te stesso.
+In una seconda finestra di PowerShell:
 
 ```powershell
+cd "C:\percorso\AIexandra"
 npm install -g openclaw
 node scripts/configura-openclaw.mjs
 openclaw plugins install @openclaw/whatsapp
@@ -70,21 +156,38 @@ openclaw channels login --channel whatsapp
 openclaw gateway
 ```
 
-In `.env`, `WHATSAPP_ALLOW_FROM` è il tuo numero `+39...`. `WHATSAPP_NOTIFY_TO` è il numero che riceve le sveglie.
+Al login compare un QR: aprilo da WhatsApp sul telefono, Dispositivi collegati, Collega un dispositivo. Lascia aperta anche questa finestra.
 
-Dalla chat: `manda un whatsapp a +393331234567 dicendo arrivo tra dieci minuti`.
+Poi in `.env`:
 
-Da WhatsApp, dopo il QR, scrivi allo stesso assistente: `sveglia alle 7` o `aggiungi evento dentista domani alle 15:30`. OpenClaw usa le skill in `skills/` e lo script `scripts/agenda.mjs`, così l’agenda è la stessa della pagina.
+```text
+WHATSAPP_ALLOW_FROM=+39XXXXXXXXXX
+WHATSAPP_NOTIFY_TO=+39XXXXXXXXXX
+```
+
+`WHATSAPP_ALLOW_FROM` è il numero autorizzato a comandare l’assistente. `WHATSAPP_NOTIFY_TO` è il numero che riceve le sveglie. Riavvia A.I.exandra dopo averli scritti.
+
+Dalla dashboard: `manda un whatsapp a +393331234567 dicendo arrivo tra dieci minuti`.
+
+Da WhatsApp, dopo il QR, puoi scrivere `sveglia alle 7` o `aggiungi evento dentista domani alle 15:30`. OpenClaw usa le skill in `skills/` e lo script `scripts\agenda.mjs`, così l’agenda è la stessa della dashboard.
+
+## Da fuori casa
+
+WhatsApp e Telegram non hanno bisogno di una porta sul router: il portatile esce lui verso i loro server.
+
+La pagina web, da fuori casa, sì. Nel router inoltra solo TCP 47821 verso l’IP fisso del portatile. Non inoltrare la porta 18789 di OpenClaw: quel gateway può eseguire comandi. Tieni un `APP_TOKEN` lungo e non pubblicare il link.
 
 ## Hardware
 
-`qwen2.5:3b` pesa circa 1,9 GB e resta sulla RTX 3050. Non alzare `OLLAMA_NUM_CTX` sopra 4096 se la scheda ha 4 GB. Chiudi il browser pesante prima di caricare il modello. Tieni l’alimentatore collegato.
+`qwen2.5:3b` pesa circa 1,9 GB e resta sulla RTX 3050. Non alzare `OLLAMA_NUM_CTX` sopra 4096 se la scheda ha 4 GB. Chiudi il browser pesante prima di caricare il modello.
 
 ## Sviluppo
 
-```bash
+Dalla cartella del progetto:
+
+```powershell
 npm test
 npm run dev
 ```
 
-La dev server ascolta su `0.0.0.0:47821`.
+Il dev server ascolta su `0.0.0.0:47821`.

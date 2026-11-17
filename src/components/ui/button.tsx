@@ -8,9 +8,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[var(--accent)] text-[var(--accent-ink)] hover:brightness-110",
-        ghost: "bg-transparent text-[var(--muted)] hover:bg-white/5 hover:text-[var(--ink)]",
-        danger: "bg-transparent text-[var(--alarm)] hover:bg-[var(--alarm)]/10",
+        default: "bg-[var(--orchid)] text-[var(--ink)] hover:brightness-105",
+        ghost: "bg-transparent text-[var(--ink)] hover:bg-[var(--ink)]/5",
+        danger: "bg-transparent text-[var(--alarm)] hover:bg-[var(--orchid)]/15",
       },
       size: {
         default: "h-11 px-5",

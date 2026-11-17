@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Codice non valido." }, { status: 401 });
   }
   const response = NextResponse.json({ ok: true });
-  response.cookies.set("casa_session", expected, {
+  response.cookies.set("alexandra_session", expected, {
     httpOnly: true,
     sameSite: "lax",
     secure: false,

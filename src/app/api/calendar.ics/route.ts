@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   return new NextResponse(actions.ics(), {
     headers: {
       "content-type": "text/calendar; charset=utf-8",
-      "content-disposition": "inline; filename=casa.ics",
+      "content-disposition": "inline; filename=aiexandra.ics",
     },
   });
 }

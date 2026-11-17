@@ -5,7 +5,7 @@ export async function isAuthorized(request?: Request) {
   const token = process.env.APP_TOKEN || "";
   if (!token) return false;
   const jar = await cookies();
-  if (jar.get("casa_session")?.value === token) return true;
+  if (jar.get("alexandra_session")?.value === token) return true;
   if (!request) return false;
   const url = new URL(request.url);
   return url.searchParams.get("token") === token;

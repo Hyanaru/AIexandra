@@ -24,7 +24,7 @@ const examples = [
   "manda un whatsapp a +393331234567 dicendo arrivo tra dieci minuti",
 ];
 
-export function CasaHome() {
+export function AlexandraHome() {
   const [status, setStatus] = useState<Status | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -105,25 +105,32 @@ export function CasaHome() {
   }
 
   const agenda = status?.agenda;
+  const nextAlarm = agenda?.alarms[0];
+  const nextEvent = agenda?.events[0];
   const telegramLabel =
     status?.telegram === "direct" ? "Telegram diretto" : status?.telegram === "openclaw" ? "Telegram via OpenClaw" : "Telegram spento";
 
   return (
     <main className="mx-auto flex h-dvh max-w-6xl flex-col overflow-hidden px-4 md:px-6">
-      <header className="flex items-end justify-between gap-4 py-5">
+      <header className="glass mt-4 flex items-center justify-between gap-4 rounded-[28px] px-5 py-4">
         <div>
-          <p className="text-xs tracking-[0.22em] text-[var(--muted)]">CASA</p>
-          <h1 className="font-[family-name:var(--font-display)] text-3xl leading-none text-[var(--ink)]">
-            Qwen sul portatile
-          </h1>
+          <p className="text-[11px] tracking-[0.28em] text-[var(--ink-soft)]">A.I.EXANDRA</p>
+          <h1 className="font-[family-name:var(--font-display)] text-3xl leading-none">Dashboard</h1>
         </div>
-        <p className={`text-xs ${status?.ollama ? "text-[var(--ok)]" : "text-[var(--alarm)]"}`}>
-          {status?.ollama ? (status.pulled ? status.model : `${status.model} non scaricato`) : "Ollama spento"}
+        <p className={`rounded-full px-3 py-1 text-xs ${status?.ollama ? "bg-[var(--ink)] text-[var(--cream)]" : "bg-[var(--orchid)] text-[var(--ink)]"}`}>
+          {status?.ollama ? (status.pulled ? status.model : `${status.model} da scaricare`) : "Ollama spento"}
         </p>
       </header>
 
+      <section className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Modello" value="Qwen 2.5 3B" />
+        <Stat label="Prossima sveglia" value={nextAlarm ? clock(nextAlarm.at) : "Nessuna"} />
+        <Stat label="Prossimo evento" value={nextEvent ? nextEvent.title : "Nessuno"} />
+        <Stat label="Canale" value={telegramLabel} />
+      </section>
+
       {alarmBanner ? (
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[var(--alarm)] px-4 py-3">
+        <div className="glass mt-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
           <p className="text-sm">Sveglia: {alarmBanner}</p>
           <Button variant="ghost" size="sm" onClick={() => setAlarmBanner("")}>
             Chiudi
@@ -131,7 +138,7 @@ export function CasaHome() {
         </div>
       ) : null}
 
-      <div className="mb-4 flex gap-2 md:hidden">
+      <div className="mt-3 flex gap-2 md:hidden">
         <Button variant={panel === "chat" ? "default" : "ghost"} onClick={() => setPanel("chat")}>
           Chat
         </Button>
@@ -140,7 +147,7 @@ export function CasaHome() {
         </Button>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[320px_1fr]">
+      <div className="mt-3 grid min-h-0 flex-1 gap-3 pb-4 md:grid-cols-[320px_1fr]">
         <section className={`${panel === "agenda" ? "block" : "hidden"} min-h-0 overflow-y-auto md:block`}>
           <Agenda
             alarms={agenda?.alarms || []}
@@ -151,12 +158,12 @@ export function CasaHome() {
           />
         </section>
 
-        <section className={`${panel === "chat" ? "flex" : "hidden"} min-h-0 flex-1 flex-col md:flex`}>
-          <div ref={scroller} className="flex min-h-[52dvh] flex-1 flex-col gap-3 overflow-y-auto pr-1 md:min-h-0">
+        <section className={`glass ${panel === "chat" ? "flex" : "hidden"} min-h-0 flex-1 flex-col rounded-[28px] p-3 md:flex md:p-4`}>
+          <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
             {messages.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-[var(--line)] px-5 py-8">
                 <p className="font-[family-name:var(--font-display)] text-2xl">Scrivi come parleresti.</p>
-                <p className="mt-2 max-w-md text-sm text-[var(--muted)]">
+                <p className="mt-2 max-w-md text-sm text-[var(--ink-soft)]">
                   Le sveglie e il calendario vengono eseguiti subito. Le altre frasi vanno a Qwen 2.5 3B, sul tuo PC.
                 </p>
                 <div className="mt-5 flex flex-col gap-2">
@@ -164,7 +171,7 @@ export function CasaHome() {
                     <button
                       key={example}
                       type="button"
-                      className="rounded-2xl border border-[var(--line)] px-3 py-2 text-left text-sm text-[var(--muted)] hover:text-[var(--ink)]"
+                      className="rounded-2xl border border-[var(--line)] bg-white/35 px-3 py-2 text-left text-sm text-[var(--ink-soft)] hover:text-[var(--ink)]"
                       onClick={() => setDraft(example)}
                     >
                       {example}
@@ -178,20 +185,20 @@ export function CasaHome() {
                   key={message.id}
                   className={`max-w-[40rem] whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-relaxed ${
                     message.role === "user"
-                      ? "ml-auto bg-[var(--accent)] text-[var(--accent-ink)]"
-                      : "mr-auto border border-[var(--line)] bg-[var(--surface)]"
+                      ? "ml-auto bg-[var(--orchid)] text-[var(--ink)]"
+                      : "glass mr-auto"
                   }`}
                 >
                   {message.text}
                 </p>
               ))
             )}
-            {pending ? <p className="text-sm text-[var(--muted)]">Sto rispondendo…</p> : null}
+            {pending ? <p className="text-sm text-[var(--ink-soft)]">Sto rispondendo…</p> : null}
           </div>
 
           {error ? <p className="py-2 text-sm text-[var(--alarm)]">{error}</p> : null}
 
-          <form onSubmit={onSubmit} className="mt-3 flex shrink-0 items-end gap-2 bg-[var(--bg)] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <form onSubmit={onSubmit} className="mt-3 flex shrink-0 items-end gap-2 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
             <Textarea
               value={draft}
               rows={1}
@@ -215,6 +222,15 @@ export function CasaHome() {
   );
 }
 
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <article className="glass rounded-3xl px-4 py-3">
+      <p className="text-[11px] tracking-[0.16em] text-[var(--ink-soft)]">{label.toUpperCase()}</p>
+      <p className="mt-1 truncate font-[family-name:var(--font-display)] text-xl leading-tight">{value}</p>
+    </article>
+  );
+}
+
 function Agenda({
   alarms,
   events,
@@ -230,19 +246,19 @@ function Agenda({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
-        <div className="mb-3 flex items-center gap-2 text-xs tracking-[0.16em] text-[var(--muted)]">
+      <article className="glass rounded-[28px] p-4">
+        <div className="mb-3 flex items-center gap-2 text-xs tracking-[0.16em] text-[var(--ink-soft)]">
           <Bell size={14} /> SVEGLIE
         </div>
         {alarms.length === 0 ? (
-          <p className="text-sm text-[var(--muted)]">Nessuna sveglia. Il portatile deve restare acceso.</p>
+          <p className="text-sm text-[var(--ink-soft)]">Nessuna sveglia. Il portatile deve restare acceso.</p>
         ) : (
           <ul className="flex flex-col gap-3">
             {alarms.map((alarm) => (
               <li key={alarm.id} className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-[family-name:var(--font-display)] text-2xl tabular-nums">{clock(alarm.at)}</p>
-                  <p className="text-sm text-[var(--muted)]">{day(alarm.at)} · {alarm.label}</p>
+                  <p className="text-sm text-[var(--ink-soft)]">{day(alarm.at)} · {alarm.label}</p>
                 </div>
                 <Button variant="danger" size="sm" onClick={() => onRemove("alarm", alarm.id)}>
                   Togli
@@ -253,19 +269,19 @@ function Agenda({
         )}
       </article>
 
-      <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
-        <div className="mb-3 flex items-center gap-2 text-xs tracking-[0.16em] text-[var(--muted)]">
+      <article className="glass mt-3 rounded-[28px] p-4">
+        <div className="mb-3 flex items-center gap-2 text-xs tracking-[0.16em] text-[var(--ink-soft)]">
           <CalendarDays size={14} /> CALENDARIO
         </div>
         {events.length === 0 ? (
-          <p className="text-sm text-[var(--muted)]">Nessun evento in arrivo.</p>
+          <p className="text-sm text-[var(--ink-soft)]">Nessun evento in arrivo.</p>
         ) : (
           <ul className="flex flex-col gap-3">
             {events.map((event) => (
               <li key={event.id} className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm">{event.title}</p>
-                  <p className="text-sm text-[var(--muted)]">{day(event.at)} · {clock(event.at)}</p>
+                  <p className="text-sm text-[var(--ink-soft)]">{day(event.at)} · {clock(event.at)}</p>
                 </div>
                 <Button variant="danger" size="sm" onClick={() => onRemove("event", event.id)}>
                   Togli
@@ -276,7 +292,7 @@ function Agenda({
         )}
       </article>
 
-      <article className="rounded-3xl border border-[var(--line)] p-4 text-sm text-[var(--muted)]">
+      <article className="glass mt-3 rounded-[28px] p-4 text-sm text-[var(--ink-soft)]">
         <p>{telegramLabel}</p>
         <p className="mt-2">Dal telefono, stessa rete Wi-Fi:</p>
         {addresses.length === 0 ? (

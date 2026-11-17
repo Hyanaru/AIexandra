@@ -150,9 +150,9 @@ export function createActions(store, timeZone) {
       const lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Casa//Qwen//IT",
+        "PRODID:-//A.I.exandra//Qwen//IT",
         "CALSCALE:GREGORIAN",
-        "X-WR-CALNAME:Casa",
+        "X-WR-CALNAME:A.I.exandra",
         "X-WR-TIMEZONE:Europe/Rome",
       ];
       for (const event of events) {

@@ -1,26 +1,26 @@
 $ErrorActionPreference = "Stop"
-Set-Location (Join-Path $PSScriptRoot "..")
+$ProjectRoot = "C:\percorso\AIexandra"
+
+if (-not (Test-Path (Join-Path $ProjectRoot "package.json"))) {
+  Write-Host "A.I.exandra non e' in $ProjectRoot"
+  Write-Host "Copia i file del progetto in quella cartella, poi rilancia questo script."
+  exit 1
+}
+
+Set-Location $ProjectRoot
+Write-Host "Cartella: $ProjectRoot"
 
 if (-not (Test-Path ".env")) {
+  if (-not (Test-Path ".env.example")) {
+    Write-Host "Manca .env.example in $ProjectRoot"
+    exit 1
+  }
   $token = -join ((1..32) | ForEach-Object { "{0:x}" -f (Get-Random -Maximum 16) })
-  $content = @"
-APP_TOKEN=$token
-OLLAMA_HOST=http://127.0.0.1:11434
-OLLAMA_MODEL=qwen2.5:3b
-OLLAMA_NUM_CTX=4096
-PORT=47821
-TZ=Europe/Rome
-TELEGRAM_BOT_TOKEN=
-TELEGRAM_ALLOWED_USER_IDS=
-TELEGRAM_TRANSPORT=direct
-WHATSAPP_NOTIFY_TO=
-WHATSAPP_ALLOW_FROM=
-OPENCLAW_BIN=openclaw
-OPENCLAW_GATEWAY_TOKEN=
-"@
+  $content = [System.IO.File]::ReadAllText((Join-Path $ProjectRoot ".env.example"))
+  $content = [regex]::Replace($content, "(?m)^APP_TOKEN=.*$", "APP_TOKEN=$token")
   $utf8 = New-Object System.Text.UTF8Encoding $false
-  [System.IO.File]::WriteAllText((Join-Path (Get-Location) ".env"), $content.Trim() + "`n", $utf8)
-  Write-Host "Creato .env"
+  [System.IO.File]::WriteAllText((Join-Path $ProjectRoot ".env"), $content.TrimEnd() + "`n", $utf8)
+  Write-Host "Creato .env da .env.example"
   Write-Host "Codice di accesso: $token"
 }
 
@@ -35,9 +35,9 @@ if (Get-Command ollama -ErrorAction SilentlyContinue) {
 }
 
 try {
-  $existing = Get-NetFirewallRule -DisplayName "Casa Qwen 47821" -ErrorAction SilentlyContinue
+  $existing = Get-NetFirewallRule -DisplayName "A.I.exandra 47821" -ErrorAction SilentlyContinue
   if (-not $existing) {
-    New-NetFirewallRule -DisplayName "Casa Qwen 47821" -Direction Inbound -Protocol TCP -LocalPort 47821 -Action Allow | Out-Null
+    New-NetFirewallRule -DisplayName "A.I.exandra 47821" -Direction Inbound -Protocol TCP -LocalPort 47821 -Action Allow | Out-Null
   }
 } catch {
   Write-Host "Firewall non aggiornato. Se il telefono non si collega, apri la porta TCP 47821 come amministratore."

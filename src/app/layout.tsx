@@ -13,8 +13,8 @@ const sans = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "Casa",
-  description: "Chat locale con Qwen 2.5 3B, sveglie, calendario, WhatsApp e Telegram.",
+  title: "A.I.exandra",
+  description: "Dashboard locale con Qwen 2.5 3B, sveglie, calendario, WhatsApp e Telegram.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

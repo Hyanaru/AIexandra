@@ -1,13 +1,13 @@
 ---
 name: agenda
-description: Imposta sveglie e eventi sul calendario di Casa, in ora di Roma.
+description: Imposta sveglie e eventi sul calendario di A.I.exandra, in ora di Roma.
 ---
 
-# Agenda di Casa
+# Agenda di A.I.exandra
 
 Quando chiedono una sveglia, un allarme, un promemoria con orario, o un evento in calendario, non rispondere solo a parole. Esegui lo script e riporta all'utente il testo che stampa.
 
-Dalla radice del progetto Casa:
+Dalla radice del progetto A.I.exandra:
 
 ```bash
 node scripts/agenda.mjs list
