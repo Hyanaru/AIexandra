@@ -69,6 +69,14 @@ export function createStore(filePath) {
   return api;
 }
 
-export function defaultDataPath() {
-  return process.env.CASA_DATA_PATH || path.join(process.cwd(), "data", "casa.json");
+export function defaultDataPath(env = process.env) {
+  if (env.AIEXANDRA_DATA_PATH) return env.AIEXANDRA_DATA_PATH;
+  if (env.CASA_DATA_PATH) return env.CASA_DATA_PATH;
+  const filePath = path.join(process.cwd(), "data", "aiexandra.json");
+  const previous = path.join(process.cwd(), "data", "casa.json");
+  if (!fs.existsSync(filePath) && fs.existsSync(previous)) {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.renameSync(previous, filePath);
+  }
+  return filePath;
 }

@@ -160,7 +160,7 @@ export function createActions(store, timeZone) {
         const start = icsStamp(new Date(event.at));
         lines.push(
           "BEGIN:VEVENT",
-          `UID:${event.id}@casa`,
+          `UID:${event.id}@aiexandra`,
           `DTSTAMP:${stamp}`,
           `DTSTART:${start}`,
           `SUMMARY:${escapeIcs(event.title)}`,

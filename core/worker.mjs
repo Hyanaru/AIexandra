@@ -7,7 +7,7 @@ import { formatWhen } from "./time.mjs";
 
 export function loadCasa(env = process.env) {
   const timeZone = env.TZ || "Europe/Rome";
-  const store = createStore(env.CASA_DATA_PATH || defaultDataPath());
+  const store = createStore(defaultDataPath(env));
   const actions = createActions(store, timeZone);
   const router = createRouter({ store, actions, timeZone, env });
   return { timeZone, store, actions, router, env };

@@ -82,7 +82,7 @@ Salva e chiudi il Blocco note. Come minimo cambia `APP_TOKEN`: è il codice dell
 | `OLLAMA_NUM_CTX` | Memoria di contesto. Su 4 GB di VRAM resta 4096. | `4096` |
 | `PORT` | Porta della dashboard. | `47821` |
 | `TZ` | Fuso di sveglie ed eventi. | `Europe/Rome` |
-| `CASA_DATA_PATH` | File JSON di sveglie, eventi e messaggi. | `C:/percorso/AIexandra/data/casa.json` |
+| `AIEXANDRA_DATA_PATH` | File JSON di sveglie, eventi e messaggi. | `C:/percorso/AIexandra/data/aiexandra.json` |
 | `TELEGRAM_BOT_TOKEN` | Token del bot, da `@BotFather`. Vuoto se non usi Telegram. | vuoto |
 | `TELEGRAM_ALLOWED_USER_IDS` | Id numerici autorizzati, separati da virgola. | vuoto |
 | `TELEGRAM_TRANSPORT` | `direct` lo legge A.I.exandra. `openclaw` lo legge OpenClaw. | `direct` |
