@@ -27,6 +27,16 @@ export function isGoogleConnected(env = process.env) {
   return Boolean(readToken(env)?.refresh_token);
 }
 
+export async function googleConnectionLive(env = process.env) {
+  if (!isGoogleConnected(env)) return false;
+  try {
+    await accessToken(env);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function googleAuthUrl(env = process.env, state) {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.searchParams.set("client_id", env.GOOGLE_CLIENT_ID || "");
@@ -191,11 +201,20 @@ async function requestToken(env, fields) {
   if (!response.ok) {
     const description = String(payload.error_description || "");
     if (payload.error === "invalid_grant" || /expired or revoked/i.test(description)) {
+      clearToken(env);
       throw new Error("Il collegamento a Google Calendar è scaduto. Sul PC apri la dashboard e premi Collega Google Calendar.");
     }
     throw new Error(description || "Autorizzazione Google non riuscita.");
   }
   return payload;
+}
+
+function clearToken(env) {
+  try {
+    fs.unlinkSync(tokenFile(env));
+  } catch {
+    // Already gone.
+  }
 }
 
 function readToken(env) {

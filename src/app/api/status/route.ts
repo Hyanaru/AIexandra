@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isGoogleConnected, listUpcoming } from "../../../../core/google.mjs";
+import { googleConnectionLive, listUpcoming } from "../../../../core/google.mjs";
 import { ollamaHealthy } from "../../../../core/ollama.mjs";
 import { lanAddresses, loadCasa } from "../../../../core/worker.mjs";
 import { isAuthorized, missingToken, unauthorized } from "@/lib/auth";
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     addresses: lanAddresses(port),
     telegram,
     whatsappNotify: Boolean(process.env.WHATSAPP_NOTIFY_TO),
-    googleConnected: isGoogleConnected(process.env),
+    googleConnected: await googleConnectionLive(process.env),
     googleEmail: process.env.GOOGLE_CALENDAR_ID || "",
     agenda,
   });
