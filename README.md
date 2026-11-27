@@ -86,6 +86,7 @@ Salva e chiudi il Blocco note. Come minimo cambia `APP_TOKEN`: è il codice dell
 | `TELEGRAM_BOT_TOKEN` | Token del bot, da `@BotFather`. Vuoto se non usi Telegram. | vuoto |
 | `TELEGRAM_ALLOWED_USER_IDS` | Id numerici autorizzati, separati da virgola. | vuoto |
 | `TELEGRAM_TRANSPORT` | `direct` lo legge A.I.exandra. `openclaw` lo legge OpenClaw. | `direct` |
+| `TELEGRAM_INBOX` | Cartella in cui il bot salva i file ricevuti. Vuota: cartella `Telegram` del progetto. | vuoto |
 | `WHATSAPP_NOTIFY_TO` | Numero che riceve le sveglie, con prefisso. | vuoto |
 | `WHATSAPP_ALLOW_FROM` | Numero autorizzato a scrivere all’assistente. | vuoto |
 | `OPENCLAW_BIN` | Comando di OpenClaw. | `openclaw` |
@@ -138,10 +139,15 @@ TELEGRAM_TRANSPORT=direct
 
 5. Ferma A.I.exandra con Ctrl+C e rilancia `scripts\avvia.ps1`.
 6. Scrivi al bot le stesse frasi della dashboard, per esempio `sveglia alle 7:30`.
+7. File, foto, video e vocali inviati al bot finiscono sul PC. Senza `TELEGRAM_INBOX` la cartella è `AIexandra\Telegram`. Telegram consente al bot di scaricare al massimo 20 MB.
 
 `direct` fa il polling dentro A.I.exandra. Se lo stesso bot è attivo anche in OpenClaw, uno dei due smette di ricevere. In quel caso metti `TELEGRAM_TRANSPORT=openclaw` e tieni acceso il gateway. Il bot scrive solo a chi ha già aperto la chat con lui. Per scrivere a un numero qualsiasi usa WhatsApp.
 
-## 7. WhatsApp, con OpenClaw
+## 7. Google Calendar
+
+Il collegamento si fa dal PC, su `http://127.0.0.1:47821`, con il pulsante Collega Google Calendar. Se la schermata di consenso OAuth resta in stato Test, Google revoca il permesso dopo 7 giorni e gli inviti smettono di partire. Per evitarlo, in Google Cloud passa il pubblico da Test a In produzione. L’app può restare non verificata: all’accesso si preme Avanzate e si continua.
+
+## 8. WhatsApp, con OpenClaw
 
 WhatsApp non parte da solo. Serve OpenClaw, un QR e un numero. Meglio un numero dedicato. Con il tuo numero personale puoi usare la chat con te stesso.
 

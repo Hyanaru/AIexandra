@@ -34,8 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
-# agenda locale
+# agenda locale e file arrivati da Telegram
 /data
+/Telegram
 
 # vercel
 .vercel

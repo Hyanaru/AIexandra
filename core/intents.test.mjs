@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseIntent } from "./intents.mjs";
+import { parseFollowUp, parseIntent } from "./intents.mjs";
 import { zonedToDate } from "./time.mjs";
 
 const TZ = "Europe/Rome";
@@ -38,6 +38,47 @@ test("evento con giorno della settimana", () => {
   assert.equal(intent.at, at(2026, 11, 20, 10, 0));
 });
 
+test("imposta un evento con il titolo tra virgolette", () => {
+  const morning = zonedToDate(2026, 11, 18, 12, 41, TZ);
+  const intent = parseIntent('Imposta un evento alle 13:00 chiamato "TEST AIexandra"', morning, TZ);
+  assert.equal(intent.type, "add_event");
+  assert.equal(intent.title, "TEST AIexandra");
+  assert.equal(intent.at, at(2026, 11, 18, 13, 0));
+});
+
+test("crea un evento e manda l'invito via mail", () => {
+  const intent = parseIntent(
+    "crea un evento per la serata di dnd domani alle 21 e mandalo a ospite@example.com",
+    now,
+    TZ,
+  );
+  assert.equal(intent.type, "add_event");
+  assert.equal(intent.title, "serata di dnd");
+  assert.deepEqual(intent.guests, ["ospite@example.com"]);
+  assert.equal(intent.at, at(2026, 11, 18, 21, 0));
+});
+
+test("senza orario tiene l'indirizzo per l'invito", () => {
+  const intent = parseIntent(
+    "crea un evento per la serata di dnd e mandalo a ospite@example.com",
+    now,
+    TZ,
+  );
+  assert.equal(intent.type, "need_time");
+  assert.deepEqual(intent.guests, ["ospite@example.com"]);
+  const follow = parseFollowUp(
+    "domani alle 21",
+    "A che ora è l'evento? Poi mando l'invito a ospite@example.com.",
+    "crea un evento per la serata di dnd e mandalo a ospite@example.com",
+    now,
+    TZ,
+  );
+  assert.equal(follow.type, "add_event");
+  assert.equal(follow.title, "serata di dnd");
+  assert.deepEqual(follow.guests, ["ospite@example.com"]);
+  assert.equal(follow.at, at(2026, 11, 18, 21, 0));
+});
+
 test("evento dentista domani", () => {
   const intent = parseIntent("aggiungi evento dentista domani alle 15:30", now, TZ);
   assert.equal(intent.type, "add_event");
@@ -68,6 +109,27 @@ test("le domande restano chat", () => {
   assert.equal(parseIntent("che tempo fa a Roma", now, TZ).type, "chat");
   assert.equal(parseIntent("che cos'è un calendario", now, TZ).type, "chat");
   assert.equal(parseIntent("ciao", now, TZ).type, "chat");
+});
+
+test("per le 13:08 di oggi è una sveglia", () => {
+  const morning = zonedToDate(2026, 11, 18, 11, 46, TZ);
+  const intent = parseIntent("metti una sveglia per le 13:08 di oggi", morning, TZ);
+  assert.equal(intent.type, "add_alarm");
+  assert.equal(intent.at, at(2026, 11, 18, 13, 8));
+  assert.equal(intent.label, "Sveglia");
+});
+
+test("l'ora da sola completa la sveglia chiesta prima", () => {
+  const morning = zonedToDate(2026, 11, 18, 11, 46, TZ);
+  const intent = parseFollowUp(
+    "13:08",
+    "A che ora? Per esempio: sveglia alle 7:30, oppure sveglia tra 15 minuti.",
+    "metti una sveglia",
+    morning,
+    TZ,
+  );
+  assert.equal(intent.type, "add_alarm");
+  assert.equal(intent.at, at(2026, 11, 18, 13, 8));
 });
 
 test("manca l'ora", () => {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isGoogleConnected, listUpcoming } from "../../../../core/google.mjs";
 import { ollamaHealthy } from "../../../../core/ollama.mjs";
 import { lanAddresses, loadCasa } from "../../../../core/worker.mjs";
 import { isAuthorized, missingToken, unauthorized } from "@/lib/auth";
@@ -17,6 +18,27 @@ export async function GET(request: Request) {
       : "direct"
     : "off";
   const { actions } = loadCasa(process.env);
+  const agenda = actions.agenda() as {
+    alarms: { googleEventId?: string; at: string }[];
+    events: { id: string; title: string; at: string; status: string; googleEventId?: string; source?: string }[];
+    fired: unknown[];
+  };
+  const remote = await listUpcoming(process.env);
+  const known = new Set(
+    [...agenda.events, ...agenda.alarms].map((item) => item.googleEventId).filter(Boolean),
+  );
+  agenda.events = [
+    ...agenda.events,
+    ...remote
+      .filter((event: { id: string; title: string; at: string }) => !known.has(event.id))
+      .map((event: { id: string; title: string; at: string }) => ({
+        id: `gcal:${event.id}`,
+        title: event.title,
+        at: event.at,
+        status: "scheduled",
+        source: "google",
+      })),
+  ].sort((a, b) => String(a.at).localeCompare(String(b.at)));
   return NextResponse.json({
     ollama: ollama.ok,
     model: ollama.model,
@@ -24,6 +46,8 @@ export async function GET(request: Request) {
     addresses: lanAddresses(port),
     telegram,
     whatsappNotify: Boolean(process.env.WHATSAPP_NOTIFY_TO),
-    agenda: actions.agenda(),
+    googleConnected: isGoogleConnected(process.env),
+    googleEmail: process.env.GOOGLE_CALENDAR_ID || "",
+    agenda,
   });
 }

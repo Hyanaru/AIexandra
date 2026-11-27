@@ -1,5 +1,8 @@
 $ErrorActionPreference = "Stop"
-$ProjectRoot = "C:\percorso\AIexandra"
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+if (-not $ProjectRoot) {
+  $ProjectRoot = "C:\percorso\AIexandra"
+}
 
 if (-not (Test-Path (Join-Path $ProjectRoot "package.json"))) {
   Write-Host "A.I.exandra non e' in $ProjectRoot"
@@ -9,6 +12,38 @@ if (-not (Test-Path (Join-Path $ProjectRoot "package.json"))) {
 
 Set-Location $ProjectRoot
 Write-Host "Cartella: $ProjectRoot"
+
+$ollamaDirs = @(
+  (Join-Path $env:LOCALAPPDATA "Programs\Ollama"),
+  (Join-Path $env:ProgramFiles "Ollama")
+)
+foreach ($dir in $ollamaDirs) {
+  $exe = Join-Path $dir "ollama.exe"
+  if (Test-Path $exe) {
+    $env:Path = "$dir;$env:Path"
+    break
+  }
+}
+
+function Test-NodeVersionOk {
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) { return $false }
+  $parts = ((node -v) -replace "^v", "").Split(".")
+  $major = [int]$parts[0]
+  $minor = [int]$parts[1]
+  return ($major -gt 22) -or ($major -eq 22 -and $minor -ge 13) -or ($major -eq 20 -and $minor -ge 19)
+}
+
+$portableNode = Join-Path $env:LOCALAPPDATA "Programs\node-v22"
+if (-not (Test-NodeVersionOk) -and (Test-Path (Join-Path $portableNode "node.exe"))) {
+  $env:Path = "$portableNode;$env:Path"
+}
+
+if (-not (Test-NodeVersionOk)) {
+  $current = if (Get-Command node -ErrorAction SilentlyContinue) { node -v } else { "nessuna" }
+  Write-Host "Serve Node.js 22.13 o successivo. Versione attuale: $current"
+  Write-Host "Installalo da https://nodejs.org/ e riapri PowerShell, poi rilancia questo script."
+  exit 1
+}
 
 if (-not (Test-Path ".env")) {
   if (-not (Test-Path ".env.example")) {
@@ -34,13 +69,23 @@ if (Get-Command ollama -ErrorAction SilentlyContinue) {
   Write-Host "Ollama non e' nel PATH. Installalo da https://ollama.com e rilancia questo script."
 }
 
-try {
-  $existing = Get-NetFirewallRule -DisplayName "A.I.exandra 47821" -ErrorAction SilentlyContinue
-  if (-not $existing) {
-    New-NetFirewallRule -DisplayName "A.I.exandra 47821" -Direction Inbound -Protocol TCP -LocalPort 47821 -Action Allow | Out-Null
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = New-Object Security.Principal.WindowsPrincipal($identity)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  Write-Host "Firewall non aggiornato. Se il telefono non si collega, rilancia questo script da PowerShell come amministratore."
+} else {
+  try {
+    $existing = Get-NetFirewallRule -DisplayName "A.I.exandra 47821" -ErrorAction Stop
+  } catch {
+    $existing = $null
   }
-} catch {
-  Write-Host "Firewall non aggiornato. Se il telefono non si collega, apri la porta TCP 47821 come amministratore."
+  if (-not $existing) {
+    try {
+      New-NetFirewallRule -DisplayName "A.I.exandra 47821" -Direction Inbound -Protocol TCP -LocalPort 47821 -Action Allow -ErrorAction Stop | Out-Null
+    } catch {
+      Write-Host "Firewall non aggiornato. Se il telefono non si collega, apri la porta TCP 47821 come amministratore."
+    }
+  }
 }
 
 npm run build

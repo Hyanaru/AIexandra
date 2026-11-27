@@ -1,13 +1,27 @@
+import { deleteGoogleEvent, insertGoogleEvent, listUpcoming } from "./google.mjs";
 import { askOllama } from "./ollama.mjs";
-import { parseIntent } from "./intents.mjs";
+import { parseFollowUp, parseIntent } from "./intents.mjs";
 import { cleanTarget, sendOpenClaw, sendTelegramDirect } from "./notify.mjs";
-import { formatWhen } from "./time.mjs";
+import { formatWhen, zonedParts, zonedToDate } from "./time.mjs";
 
 export function createRouter({ store, actions, timeZone, env = process.env }) {
   return {
     async handle(text) {
-      const intent = parseIntent(text, new Date(), timeZone);
-      const result = await runIntent(intent, { actions, env, timeZone });
+      const now = new Date();
+      let intent = parseIntent(text, now, timeZone);
+      if (intent.type === "chat") {
+        const history = store.read().messages;
+        const previousAssistant = [...history].reverse().find((message) => message.role === "assistant");
+        const previousUser = [...history].reverse().find((message) => message.role === "user");
+        const follow = parseFollowUp(text, previousAssistant?.text || "", previousUser?.text || "", now, timeZone);
+        if (follow) intent = follow;
+      }
+      if ((intent.type === "add_alarm" || intent.type === "add_event") && new Date(intent.at).getTime() <= now.getTime()) {
+        const reply = "Quell'orario è già passato. Dimmi un'ora più avanti.";
+        await remember(store, text, reply);
+        return { reply, kind: "clarify" };
+      }
+      const result = await runIntent(intent, { actions, env, timeZone, store });
       if (intent.type === "chat") {
         const history = store.read().messages.filter((message) => message.role === "user" || message.role === "assistant");
         try {
@@ -26,27 +40,64 @@ export function createRouter({ store, actions, timeZone, env = process.env }) {
   };
 }
 
-async function runIntent(intent, { actions, env }) {
+async function runIntent(intent, { actions, env, timeZone, store }) {
   switch (intent.type) {
-    case "add_alarm":
-      return { ...(await actions.addAlarm(intent)), kind: "alarm" };
+    case "add_alarm": {
+      const saved = await actions.addAlarm(intent);
+      const copied = await copyToGoogle(actions, env, timeZone, {
+        kind: "alarm",
+        id: saved.alarm.id,
+        title: saved.alarm.label,
+        at: saved.alarm.at,
+      });
+      return { reply: saved.reply + copied, kind: "alarm" };
+    }
     case "list_alarms":
       return { ...(await actions.listAlarms()), kind: "alarm" };
-    case "cancel_alarm":
-      return { ...(await actions.cancelAlarm(intent.query)), kind: "alarm" };
-    case "add_event":
-      return { ...(await actions.addEvent(intent)), kind: "event" };
-    case "list_events":
-      return { ...(await actions.listEvents(intent.scope)), kind: "event" };
-    case "cancel_event":
-      return { ...(await actions.cancelEvent(intent.query)), kind: "event" };
+    case "cancel_alarm": {
+      const saved = await actions.cancelAlarm(intent.query);
+      if (saved.googleEventId) await deleteGoogleEvent(env, saved.googleEventId);
+      return { reply: saved.reply, kind: "alarm" };
+    }
+    case "add_event": {
+      const saved = await actions.addEvent(intent);
+      const guests = saved.event.guests || [];
+      const copied = await copyToGoogle(actions, env, timeZone, {
+        kind: "event",
+        id: saved.event.id,
+        title: saved.event.title,
+        at: saved.event.at,
+        attendees: guests,
+        durationMinutes: /serata/.test(saved.event.title) ? 180 : guests.length ? 120 : 30,
+      });
+      return { reply: saved.reply + copied, kind: "event" };
+    }
+    case "list_events": {
+      const saved = await actions.listEvents(intent.scope);
+      const remote = await listUpcoming(env, scopeWindow(intent.scope, new Date(), timeZone));
+      const known = new Set(
+        store
+          .read()
+          .events.filter((event) => event.googleEventId)
+          .map((event) => event.googleEventId),
+      );
+      const extra = remote.filter((event) => !known.has(event.id));
+      return { reply: mergeEventReply(saved.reply, extra, timeZone), kind: "event" };
+    }
+    case "cancel_event": {
+      const saved = await actions.cancelEvent(intent.query);
+      if (saved.googleEventId) await deleteGoogleEvent(env, saved.googleEventId);
+      return { reply: saved.reply, kind: "event" };
+    }
     case "need_time":
       return {
         kind: "clarify",
         reply:
           intent.kind === "alarm"
             ? "A che ora? Per esempio: sveglia alle 7:30, oppure sveglia tra 15 minuti."
-            : "A che ora è l'evento? Per esempio: aggiungi evento dentista domani alle 15:30.",
+            : intent.guests?.length
+              ? `A che ora è l'evento? Poi mando l'invito a ${intent.guests.join(", ")}.`
+              : "A che ora è l'evento? Per esempio: aggiungi evento dentista domani alle 15:30.",
       };
     case "need_title":
       return {
@@ -112,6 +163,50 @@ async function sendMessage(intent, env) {
 async function remember(store, userText, reply) {
   await store.addMessage("user", userText);
   await store.addMessage("assistant", reply);
+}
+
+async function copyToGoogle(actions, env, timeZone, item) {
+  const guests = item.attendees || [];
+  const copied = await insertGoogleEvent(env, {
+    title: item.kind === "alarm" ? `Sveglia: ${item.title}` : item.title,
+    at: item.at,
+    timeZone,
+    reminder: item.kind === "alarm",
+    attendees: guests,
+    durationMinutes: item.durationMinutes,
+  });
+  if (copied.skipped) {
+    return guests.length
+      ? " L'evento è solo sul portatile: Google Calendar non è collegato, quindi la mail non è partita."
+      : "";
+  }
+  if (!copied.ok) {
+    const detail = copied.detail ? ` ${copied.detail}` : "";
+    return guests.length
+      ? ` Non sono riuscito a mandare l'invito via Google Calendar.${detail}`
+      : ` Non sono riuscito a copiarla su Google Calendar.${detail}`;
+  }
+  await actions.linkGoogle(item.kind, item.id, copied.eventId);
+  if (copied.invited) return ` Ho mandato l'invito del calendario a ${guests.join(", ")}.`;
+  return " L'ho segnata anche su Google Calendar.";
+}
+
+function scopeWindow(scope, now, timeZone) {
+  if (scope === "upcoming") {
+    return { timeMin: now, timeMax: new Date(now.getTime() + 30 * 86_400_000) };
+  }
+  const parts = zonedParts(now, timeZone);
+  let start = zonedToDate(parts.year, parts.month, parts.day, 0, 0, timeZone);
+  if (scope === "tomorrow") start = new Date(start.getTime() + 86_400_000);
+  if (scope === "day-after") start = new Date(start.getTime() + 2 * 86_400_000);
+  return { timeMin: start, timeMax: new Date(start.getTime() + 86_400_000) };
+}
+
+function mergeEventReply(localReply, extra, timeZone) {
+  if (extra.length === 0) return localReply;
+  const lines = extra.map((event) => `${formatWhen(new Date(event.at), timeZone)} — ${event.title} (Google)`);
+  if (/non hai eventi/i.test(localReply)) return `Dal calendario Google:\n${lines.join("\n")}`;
+  return `${localReply}\n${lines.join("\n")}`;
 }
 
 function agendaSummary(actions, timeZone) {

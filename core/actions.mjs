@@ -15,8 +15,17 @@ export function createActions(store, timeZone) {
         data.alarms.push(alarm);
       });
       return {
+        alarm,
         reply: `Sveglia impostata per ${formatWhen(new Date(at), timeZone)}. ${alarm.label}.`,
       };
+    },
+
+    async linkGoogle(kind, id, googleEventId) {
+      await store.update((data) => {
+        const list = kind === "alarm" ? data.alarms : data.events;
+        const found = list.find((item) => item.id === id);
+        if (found) found.googleEventId = googleEventId;
+      });
     },
 
     async listAlarms() {
@@ -32,17 +41,18 @@ export function createActions(store, timeZone) {
     },
 
     async cancelById(kind, id) {
-      let removed = false;
+      let removed = null;
       await store.update((data) => {
         const list = kind === "alarm" ? data.alarms : data.events;
         const found = list.find((item) => item.id === id && item.status !== "cancelled");
         if (found) {
           found.status = "cancelled";
-          removed = true;
+          removed = found;
         }
       });
       return {
         reply: removed ? "Voce tolta." : "Non trovo quella voce.",
+        googleEventId: removed?.googleEventId || "",
       };
     },
 
@@ -62,17 +72,19 @@ export function createActions(store, timeZone) {
           removed = found;
         }
       });
-      if (!removed) return { reply: `Non trovo una sveglia che corrisponda a «${query}».` };
+      if (!removed) return { reply: `Non trovo una sveglia che corrisponda a «${query}».`, googleEventId: "" };
       return {
         reply: `Ho cancellato la sveglia delle ${formatClock(new Date(removed.at), timeZone)} (${removed.label}).`,
+        googleEventId: removed.googleEventId || "",
       };
     },
 
-    async addEvent({ at, title }) {
+    async addEvent({ at, title, guests = [] }) {
       const event = {
         id: crypto.randomUUID(),
         title,
         at,
+        guests,
         status: "scheduled",
         createdAt: new Date().toISOString(),
       };
@@ -80,6 +92,7 @@ export function createActions(store, timeZone) {
         data.events.push(event);
       });
       return {
+        event,
         reply: `Evento «${title}» messo in calendario per ${formatWhen(new Date(at), timeZone)}.`,
       };
     },
@@ -109,8 +122,11 @@ export function createActions(store, timeZone) {
           removed = found;
         }
       });
-      if (!removed) return { reply: `Non trovo un evento che corrisponda a «${query}».` };
-      return { reply: `Ho tolto dal calendario «${removed.title}».` };
+      if (!removed) return { reply: `Non trovo un evento che corrisponda a «${query}».`, googleEventId: "" };
+      return {
+        reply: `Ho tolto dal calendario «${removed.title}».`,
+        googleEventId: removed.googleEventId || "",
+      };
     },
 
     async takeDue(now = new Date()) {

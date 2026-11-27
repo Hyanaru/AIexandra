@@ -1,5 +1,27 @@
 import { extractWhen, normalize } from "./time.mjs";
 
+export function parseFollowUp(input, previousAssistant, previousUser, now = new Date(), timeZone = "Europe/Rome") {
+  const pending = pendingKind(previousAssistant);
+  if (!pending) return null;
+  const text = normalize(input);
+  const when = extractWhen(text, now, timeZone);
+  if (!when) return null;
+  if (pending === "alarm") {
+    return { type: "add_alarm", at: when.at.toISOString(), label: "Sveglia" };
+  }
+  const previous = normalize(previousUser || "");
+  const title = eventTitle(previous, []) || "Evento";
+  return { type: "add_event", at: when.at.toISOString(), title, guests: emailsIn(previous) };
+}
+
+function pendingKind(previousAssistant) {
+  const text = normalize(previousAssistant);
+  if (!text) return null;
+  if (text.startsWith("a che ora e l'evento") || text.startsWith("a che ora e l evento")) return "event";
+  if (text.startsWith("a che ora")) return "alarm";
+  return null;
+}
+
 const LEAD =
   /^(?:per favore[, ]+|puoi |vorrei |mi )?(?:(?:imposta|crea|metti|aggiungi|programma|fissa|segna|inserisci)\s+(?:una |un |l'|il |lo )?)?/;
 
@@ -35,11 +57,14 @@ export function parseIntent(input, now = new Date(), timeZone = "Europe/Rome") {
   }
 
   if (isEventCommand(text)) {
-    const when = extractWhen(text, now, timeZone);
-    if (!when) return { type: "need_time", kind: "event" };
-    const title = eventTitle(text, when.phrases);
+    const guests = emailsIn(text);
+    const cleaned = withoutInvite(text);
+    const when = extractWhen(cleaned, now, timeZone);
+    if (!when) return { type: "need_time", kind: "event", guests };
+    const quoted = String(raw).match(/["“”«»']([^"“”«»']{1,120})["“”«»']/);
+    const title = (quoted?.[1] || eventTitle(cleaned, when.phrases)).trim();
     if (!title) return { type: "need_title" };
-    return { type: "add_event", at: when.at.toISOString(), title };
+    return { type: "add_event", at: when.at.toISOString(), title, guests };
   }
 
   return { type: "chat", text: raw };
@@ -93,7 +118,7 @@ function isAlarmCommand(text) {
 }
 
 function isEventCommand(text) {
-  return /^(?:per favore[, ]+|puoi |vorrei )?(?:(?:aggiungi|crea|metti|inserisci|fissa|segna|programma)\b.{0,48}\b(?:evento|appuntamento|calendario|agenda)\b|(?:un |una )?(?:evento|appuntamento)\b)/.test(
+  return /^(?:per favore[, ]+|puoi |vorrei )?(?:(?:aggiungi|crea|metti|inserisci|fissa|segna|programma|imposta)\b.{0,48}\b(?:evento|appuntamento|calendario|agenda)\b|(?:un |una )?(?:evento|appuntamento)\b)/.test(
     text,
   );
 }
@@ -102,18 +127,38 @@ function alarmLabel(text, phrases) {
   let rest = stripPhrases(text, phrases).replace(LEAD, "").trim();
   rest = rest.replace(/^(?:sveglia|svegliami|allarme|ricordami)\b/, "").trim();
   rest = rest.replace(/^(?:per|di|che)\s+/, "").trim();
+  rest = rest.replace(/^(?:per|di|che)$/, "").trim();
   rest = rest.replace(/^(?:la|il|lo|l')\s*/, "").trim();
   rest = rest.replace(/^[,:\- ]+|[,:\- ]+$/g, "").trim();
   return rest || "Sveglia";
 }
 
+function emailsIn(text) {
+  return [...String(text).matchAll(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g)].map((match) => match[0]);
+}
+
+function withoutInvite(text) {
+  return String(text)
+    .replace(
+      /\b(?:e\s+)?(?:manda(?:lo|la)?|invia(?:lo|la)?|spedisci(?:lo|la)?|giralo|condividilo)\s+(?:l'invito\s+|un invito\s+)?(?:a|via mail a|per mail a|via email a)\s+[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g,
+      " ",
+    )
+    .replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function eventTitle(text, phrases) {
-  let rest = stripPhrases(text, phrases);
+  let rest = stripPhrases(withoutInvite(text), phrases);
   rest = rest.replace(LEAD, "");
   rest = rest.replace(/^(?:in calendario|in agenda|sul calendario|sull'agenda)\b/, "");
   rest = rest.replace(/^(?:un |una )?(?:evento|appuntamento)\b/, "");
   rest = rest.replace(/\b(?:in calendario|in agenda|sul calendario)\b/g, "");
   rest = rest.replace(/^(?:chiamato|dal titolo|di)\s+/, "");
+  rest = rest.trim();
+  rest = rest.replace(/^(?:per\s+)?(?:la|il|lo|l')\s+/, "");
+  rest = rest.replace(/^per\s+/, "");
+  rest = rest.replace(/^["“”«»']+|["“”«»']+$/g, "");
   rest = rest.replace(/^[,:\- ]+|[,:\- ]+$/g, "").replace(/\s+/g, " ").trim();
   return rest;
 }

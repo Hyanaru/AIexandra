@@ -139,9 +139,12 @@ export function extractWhen(text, now, timeZone) {
     return { at, phrases: [relative[0]] };
   }
 
-  const clock = text.match(
-    /\b(?:alle|ore)\s+(\d{1,2})(?:[:.](\d{2}))?(?:\s+(di sera|del pomeriggio|di mattina|di notte))?\b/,
-  );
+  const clock =
+    text.match(
+      /\b(?:alle|ore|per le(?:\s+ore)?|verso le)\s+(\d{1,2})(?:[:.](\d{2}))?(?:\s+(di sera|del pomeriggio|di mattina|di notte))?\b/,
+    ) ||
+    text.match(/^(\d{1,2})[:.](\d{2})(?:\s+(di sera|del pomeriggio|di mattina|di notte))?$/) ||
+    text.match(/\b(\d{1,2}):(\d{2})\b/);
   if (!clock) return null;
 
   let hour = Number(clock[1]);

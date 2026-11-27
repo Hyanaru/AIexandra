@@ -14,6 +14,8 @@ type Status = {
   pulled: boolean;
   addresses: string[];
   telegram: "direct" | "openclaw" | "off";
+  googleConnected?: boolean;
+  googleEmail?: string;
   agenda: { alarms: Alarm[]; events: EventItem[]; fired: Alarm[] };
 };
 
@@ -34,6 +36,7 @@ export function AlexandraHome() {
   const [alarmBanner, setAlarmBanner] = useState("");
   const seenFired = useRef(new Set<string>());
   const scroller = useRef<HTMLDivElement>(null);
+  const alarmStop = useRef<(() => void) | null>(null);
 
   async function refresh() {
     const [statusResponse, messageResponse] = await Promise.all([
@@ -54,11 +57,23 @@ export function AlexandraHome() {
       return Date.now() - new Date(alarm.firedAt).getTime() < 2 * 60_000;
     });
     for (const alarm of nextStatus.agenda.fired || []) seenFired.current.add(alarm.id);
-    if (fresh) {
-      setAlarmBanner(`${fresh.label} · ${clock(fresh.at)}`);
-      beep();
-    }
+    if (fresh) setAlarmBanner(`${fresh.label} · ${clock(fresh.at)}`);
   }
+
+  useEffect(() => {
+    if (!alarmBanner) {
+      alarmStop.current?.();
+      alarmStop.current = null;
+      return;
+    }
+    alarmStop.current?.();
+    const stop = startAlarm();
+    alarmStop.current = stop;
+    return () => {
+      stop();
+      if (alarmStop.current === stop) alarmStop.current = null;
+    };
+  }, [alarmBanner]);
 
   useEffect(() => {
     refresh().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Errore di rete."));
@@ -154,6 +169,8 @@ export function AlexandraHome() {
             events={agenda?.events || []}
             addresses={status?.addresses || []}
             telegramLabel={telegramLabel}
+            googleConnected={Boolean(status?.googleConnected)}
+            googleEmail={status?.googleEmail || "tuo@gmail.com"}
             onRemove={remove}
           />
         </section>
@@ -236,12 +253,16 @@ function Agenda({
   events,
   addresses,
   telegramLabel,
+  googleConnected,
+  googleEmail,
   onRemove,
 }: {
   alarms: Alarm[];
   events: EventItem[];
   addresses: string[];
   telegramLabel: string;
+  googleConnected: boolean;
+  googleEmail: string;
   onRemove: (kind: "alarm" | "event", id: string) => void;
 }) {
   return (
@@ -273,6 +294,14 @@ function Agenda({
         <div className="mb-3 flex items-center gap-2 text-xs tracking-[0.16em] text-[var(--ink-soft)]">
           <CalendarDays size={14} /> CALENDARIO
         </div>
+        <p className="mb-3 text-sm text-[var(--ink-soft)]">
+          {googleConnected ? `Collegato a ${googleEmail}` : `${googleEmail} non è ancora collegato.`}
+        </p>
+        {googleConnected ? null : (
+          <Button asChild size="sm" className="mb-3">
+            <a href="/api/google/start">Collega Google Calendar</a>
+          </Button>
+        )}
         {events.length === 0 ? (
           <p className="text-sm text-[var(--ink-soft)]">Nessun evento in arrivo.</p>
         ) : (
@@ -328,16 +357,39 @@ function day(iso: string) {
   }).format(new Date(iso));
 }
 
-function beep() {
+function startAlarm() {
   const context = new AudioContext();
-  const oscillator = context.createOscillator();
-  const gain = context.createGain();
-  oscillator.frequency.value = 880;
-  oscillator.connect(gain);
-  gain.connect(context.destination);
-  gain.gain.setValueAtTime(0.0001, context.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.08, context.currentTime + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.6);
-  oscillator.start();
-  oscillator.stop(context.currentTime + 0.62);
+  void context.resume();
+  let stopped = false;
+
+  const pulse = (frequency: number, when: number) => {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "square";
+    oscillator.frequency.value = frequency;
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(0.55, when + 0.015);
+    gain.gain.setValueAtTime(0.55, when + 0.16);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
+    oscillator.start(when);
+    oscillator.stop(when + 0.24);
+  };
+
+  const ring = () => {
+    if (stopped || context.state === "closed") return;
+    const now = context.currentTime;
+    pulse(880, now);
+    pulse(1175, now + 0.28);
+    pulse(880, now + 0.56);
+  };
+
+  ring();
+  const timer = window.setInterval(ring, 1400);
+  return () => {
+    stopped = true;
+    window.clearInterval(timer);
+    void context.close();
+  };
 }
