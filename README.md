@@ -21,6 +21,7 @@ I comandi qui sotto usano quel percorso. La finestra di PowerShell che avvia il 
 - Invia un WhatsApp o un messaggio Telegram quando glielo chiedi in chat.
 - Riceve le stesse richieste da Telegram e, con OpenClaw, da WhatsApp.
 - Si apre dal telefono sulla stessa Wi-Fi, porta 47821, dopo il codice `APP_TOKEN`.
+- Legge le note del vault Obsidian e, se glielo chiedi, ne scrive di nuove in `obsidian\Memoria`.
 
 Frasi che esegue subito, senza passare dal modello:
 
@@ -35,6 +36,9 @@ Frasi che esegue subito, senza passare dal modello:
 - `elimina evento dentista`
 - `manda un whatsapp a +393331234567 dicendo arrivo tra dieci minuti`
 - `scrivi su telegram a @marco: porto il pane`
+- `ricorda che domani porto il pane`
+- `scrivi una nota Spesa: latte e pane`
+- `cosa ricordi`
 
 Le altre frasi vanno a Qwen.
 
@@ -105,8 +109,10 @@ Lo script entra in quella cartella, crea `.env` dal file esempio se manca, insta
 Quando in finestra compare l’avvio di Next, sul portatile apri:
 
 ```text
-http://127.0.0.1:47821
+http://aiexandra.it
 ```
+
+Una parola sola, senza punto, il browser la manda alla ricerca. `aiexandra.it` è il nome locale: sul PC va scritto una volta nel file hosts, sul telefono il DNS del Wi-Fi deve essere l’indirizzo del PC, per esempio `192.168.1.190`. In Android disattiva anche il DNS privato. Mentre A.I.exandra è spenta, rimetti il DNS del telefono su Automatico, altrimenti la rete non risolve più i siti. `http://127.0.0.1:47821` resta valido.
 
 Inserisci il valore di `APP_TOKEN`. Per spegnere A.I.exandra, nella finestra di PowerShell premi Ctrl+C. Per riaccenderla, rilancia lo stesso comando.
 
@@ -143,11 +149,15 @@ TELEGRAM_TRANSPORT=direct
 
 `direct` fa il polling dentro A.I.exandra. Se lo stesso bot è attivo anche in OpenClaw, uno dei due smette di ricevere. In quel caso metti `TELEGRAM_TRANSPORT=openclaw` e tieni acceso il gateway. Il bot scrive solo a chi ha già aperto la chat con lui. Per scrivere a un numero qualsiasi usa WhatsApp.
 
-## 7. Google Calendar
+## 7. Obsidian
+
+Il vault è la cartella `obsidian` del progetto. Qwen, nelle risposte libere, legge le note Markdown che ci trova. Per scriverne una: `ricorda che domani porto il pane`, oppure `scrivi una nota Spesa: latte e pane`. I file nuovi stanno in `obsidian\Memoria` e compaiono in Obsidian. `cosa ricordi` e `leggi la nota Spesa` usano quei file, senza far inventare il testo a Qwen.
+
+## 8. Google Calendar
 
 Il collegamento si fa dal PC, su `http://127.0.0.1:47821`, con il pulsante Collega Google Calendar. Se la schermata di consenso OAuth resta in stato Test, Google revoca il permesso dopo 7 giorni e gli inviti smettono di partire. Per evitarlo, in Google Cloud passa il pubblico da Test a In produzione. L’app può restare non verificata: all’accesso si preme Avanzate e si continua.
 
-## 8. WhatsApp, con OpenClaw
+## 9. WhatsApp, con OpenClaw
 
 WhatsApp non parte da solo. Serve OpenClaw, un QR e un numero. Meglio un numero dedicato. Con il tuo numero personale puoi usare la chat con te stesso.
 

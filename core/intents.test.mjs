@@ -136,3 +136,37 @@ test("manca l'ora", () => {
   assert.equal(parseIntent("imposta una sveglia", now, TZ).type, "need_time");
   assert.equal(parseIntent("aggiungi evento dentista", now, TZ).type, "need_time");
 });
+
+test("riproduci papercut è una ricerca, senza titolo chiede il brano", () => {
+  assert.deepEqual(parseIntent("riproduci papercut", now, TZ), { type: "play", query: "papercut" });
+  assert.deepEqual(parseIntent("fammi sentire la canzone papercut", now, TZ), { type: "play", query: "papercut" });
+  assert.equal(parseIntent("riproduci", now, TZ).type, "need_track");
+  assert.equal(parseIntent("riproduci una canzone", now, TZ).type, "need_track");
+  assert.equal(parseIntent("metti una sveglia alle 7:30", now, TZ).type, "add_alarm");
+});
+
+test("ricorda e scrivi una nota nel vault", () => {
+  assert.deepEqual(parseIntent("ricorda che domani porto il pane", now, TZ), {
+    type: "save_note",
+    title: "",
+    body: "domani porto il pane",
+  });
+  const named = parseIntent('scrivi una nota "Spesa": latte e pane', now, TZ);
+  assert.equal(named.type, "save_note");
+  assert.equal(named.title, "Spesa");
+  assert.equal(named.body, "latte e pane");
+  assert.equal(parseIntent("scrivi una nota", now, TZ).type, "need_note");
+  assert.equal(parseIntent("cosa ricordi", now, TZ).type, "list_notes");
+  assert.equal(parseIntent("leggi la nota Spesa", now, TZ).title, "spesa");
+  assert.equal(parseIntent("scrivi su telegram a @marco: porto il pane", now, TZ).type, "send");
+});
+
+test("il numero sceglie il video chiesto prima", () => {
+  const asked = "Quale video apro?\n1. Love\n2. Love Song";
+  const first = parseFollowUp("1", asked, "riproduci love", now, TZ);
+  assert.deepEqual(first, { type: "play", query: "love", pick: 0 });
+  const second = parseFollowUp("il secondo", asked, "riproduci love", now, TZ);
+  assert.equal(second.pick, 1);
+  const refined = parseFollowUp("quello dei linkin park", asked, "riproduci papercut", now, TZ);
+  assert.deepEqual(refined, { type: "play", query: "linkin park" });
+});

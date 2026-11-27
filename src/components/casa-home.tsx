@@ -323,7 +323,10 @@ function Agenda({
 
       <article className="glass mt-3 rounded-[28px] p-4 text-sm text-[var(--ink-soft)]">
         <p>{telegramLabel}</p>
-        <p className="mt-2">Dal telefono, stessa rete Wi-Fi:</p>
+        <p className="mt-2">Nel browser, sul PC e sul telefono:</p>
+        <p className="mt-1 text-[var(--ink)]">http://aiexandra.it</p>
+        <p className="mt-2">Sul telefono, nel Wi-Fi, imposta il DNS su {dnsHost(addresses)}. Poi apri lo stesso indirizzo.</p>
+        <p className="mt-2">Indirizzo numerico, se il nome non risponde:</p>
         {addresses.length === 0 ? (
           <p className="mt-1 text-[var(--ink)]">Apri questa pagina dall’indirizzo del portatile, porta 47821.</p>
         ) : (
@@ -338,6 +341,11 @@ function Agenda({
       </article>
     </div>
   );
+}
+
+function dnsHost(addresses: string[]) {
+  const hosts = addresses.map((address) => address.replace(/^https?:\/\//, "").replace(/:\d+$/, ""));
+  return hosts.find((host) => host.startsWith("192.168.")) || hosts.find((host) => !host.startsWith("169.254.")) || hosts[0] || "l'indirizzo Wi-Fi del PC";
 }
 
 function clock(iso: string) {

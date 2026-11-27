@@ -10,6 +10,7 @@ import {
   tooLarge,
 } from "./telegram-inbox.mjs";
 import { formatWhen } from "./time.mjs";
+import { HOME_NAME, preferredLanIp, startLocalName } from "./local-name.mjs";
 
 export function loadCasa(env = process.env) {
   const timeZone = env.TZ || "Europe/Rome";
@@ -44,8 +45,12 @@ export function startWorker(env = process.env) {
   globalThis.__casaWorker = { tick, state, casa };
   const port = env.PORT || 47821;
   const addresses = lanAddresses(port);
+  startLocalName(port);
+  const lan = preferredLanIp();
   console.log(`[casa] agenda su ${casa.store.filePath}`);
-  console.log(`[casa] dal telefono, stessa rete: ${(addresses[0] || `http://127.0.0.1:${port}`)}`);
+  console.log(`[casa] nel browser: http://${HOME_NAME}`);
+  console.log(`[casa] DNS del telefono: ${lan || "nessun indirizzo Wi-Fi"}`);
+  console.log(`[casa] dal telefono, stessa rete: ${(addresses.find((item) => item.includes(lan)) || addresses[0] || `http://127.0.0.1:${port}`)}`);
   return globalThis.__casaWorker;
 }
 
@@ -94,6 +99,9 @@ function telegramHelp() {
     "imposta un evento alle 13:00 chiamato \"Riunione\"",
     "crea un evento per la serata di dnd domani alle 21 e mandalo a nome@gmail.com",
     "cosa ho oggi",
+    "riproduci papercut",
+    "ricorda che domani porto il pane",
+    "scrivi una nota Spesa: latte e pane",
     "",
     "File, foto, video e vocali li salvo nella cartella Telegram di questo PC. Fino a 20 MB.",
     "",

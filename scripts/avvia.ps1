@@ -73,7 +73,15 @@ $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object Security.Principal.WindowsPrincipal($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   Write-Host "Firewall non aggiornato. Se il telefono non si collega, rilancia questo script da PowerShell come amministratore."
+  Write-Host "Per http://aiexandra.it sul PC serve una riga nel file hosts. Rilancia questo script come amministratore."
 } else {
+  $hostsPath = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
+  $marker = "127.0.0.1 aiexandra.it"
+  $hostsText = Get-Content -LiteralPath $hostsPath -Raw -ErrorAction SilentlyContinue
+  if ($hostsText -notmatch "(?m)^\s*127\.0\.0\.1\s+aiexandra\.it\s*(#.*)?$") {
+    Add-Content -LiteralPath $hostsPath -Value "`r`n$marker"
+    Write-Host "Nome locale: http://aiexandra.it"
+  }
   try {
     $existing = Get-NetFirewallRule -DisplayName "A.I.exandra 47821" -ErrorAction Stop
   } catch {

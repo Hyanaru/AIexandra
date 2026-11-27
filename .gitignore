@@ -37,6 +37,7 @@ yarn-error.log*
 # agenda locale e file arrivati da Telegram
 /data
 /Telegram
+/obsidian/Memoria
 
 # vercel
 .vercel

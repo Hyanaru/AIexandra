@@ -1,8 +1,11 @@
+import path from "node:path";
 import { deleteGoogleEvent, insertGoogleEvent, listUpcoming } from "./google.mjs";
 import { askOllama } from "./ollama.mjs";
 import { parseFollowUp, parseIntent } from "./intents.mjs";
 import { cleanTarget, sendOpenClaw, sendTelegramDirect } from "./notify.mjs";
 import { formatWhen, zonedParts, zonedToDate } from "./time.mjs";
+import { listNoteFiles, memoryContext, readNote, saveNote, vaultRoot } from "./obsidian.mjs";
+import { chooseVideo, openBrowser, searchYoutube, watchUrl } from "./youtube.mjs";
 
 export function createRouter({ store, actions, timeZone, env = process.env }) {
   return {
@@ -25,7 +28,8 @@ export function createRouter({ store, actions, timeZone, env = process.env }) {
       if (intent.type === "chat") {
         const history = store.read().messages.filter((message) => message.role === "user" || message.role === "assistant");
         try {
-          const answer = await askOllama(text, history, agendaSummary(actions, timeZone), env);
+          const memory = await memoryContext(env);
+          const answer = await askOllama(text, history, agendaSummary(actions, timeZone), memory, env);
           await remember(store, text, answer);
           return { reply: answer, kind: "chat" };
         } catch (error) {
@@ -112,11 +116,92 @@ async function runIntent(intent, { actions, env, timeZone, store }) {
             ? "Scrivi il numero e il testo. Per esempio: manda un whatsapp a +393331234567 dicendo arrivo tra dieci minuti."
             : "Scrivi il destinatario e il testo. Per esempio: scrivi su telegram a @marco: porto il pane.",
       };
+    case "need_track":
+      return {
+        kind: "clarify",
+        reply: "Che brano metto? Per esempio: riproduci papercut.",
+      };
+    case "need_note":
+      return {
+        kind: "clarify",
+        reply: "Che nota scrivo? Per esempio: scrivi una nota Spesa: latte e pane. Oppure: ricorda che domani porto il pane.",
+      };
+    case "save_note":
+      return saveVaultNote(intent, timeZone, env);
+    case "list_notes":
+      return listVaultNotes(env);
+    case "read_note":
+      return readVaultNote(intent.title, env);
+    case "play":
+      return playTrack(intent);
     case "send":
       return sendMessage(intent, env);
     default:
       return { reply: "", kind: "chat" };
   }
+}
+
+async function saveVaultNote(intent, timeZone, env) {
+  try {
+    const file = await saveNote({ title: intent.title, body: intent.body, timeZone, env });
+    return { kind: "note", reply: `L'ho scritto nel vault Obsidian: ${file}` };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "non sono riuscito a scrivere la nota.";
+    return { kind: "note", reply: `Non ho scritto la nota. ${detail}` };
+  }
+}
+
+async function listVaultNotes(env) {
+  const files = await listNoteFiles(env);
+  if (files.length === 0) return { kind: "note", reply: "Nel vault non ho ancora note." };
+  const root = vaultRoot(env);
+  const lines = files.slice(0, 12).map((file) => path.relative(root, file));
+  return { kind: "note", reply: `Note nel vault:\n${lines.join("\n")}` };
+}
+
+async function readVaultNote(title, env) {
+  const text = await readNote(title, env);
+  if (!text) return { kind: "note", reply: `Non trovo la nota «${title}».` };
+  const excerpt = text.trim().slice(0, 1200);
+  return { kind: "note", reply: excerpt };
+}
+
+async function playTrack(intent) {
+  let results;
+  try {
+    results = await searchYoutube(intent.query);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "YouTube non ha risposto.";
+    return { kind: "play", reply: `Non riesco a leggere YouTube. ${detail}` };
+  }
+  if (Number.isInteger(intent.pick)) {
+    const video = results[intent.pick];
+    if (!video) {
+      return { kind: "clarify", reply: "Non trovo quella scelta. Dimmi 1, 2 o 3, oppure un titolo più chiaro." };
+    }
+    return openVideo(video);
+  }
+  const choice = chooseVideo(intent.query, results);
+  if (choice.action === "none") {
+    return { kind: "play", reply: `Su YouTube non ho trovato nulla per «${intent.query}».` };
+  }
+  if (choice.action === "ask") {
+    const lines = choice.options.map((video, index) => `${index + 1}. ${video.title}`);
+    return { kind: "clarify", reply: `Quale video apro?\n${lines.join("\n")}` };
+  }
+  return openVideo(choice.video);
+}
+
+async function openVideo(video) {
+  const opened = await openBrowser(watchUrl(video.id));
+  if (!opened) return { kind: "play", reply: "Ho trovato il video, ma Brave non si è aperto." };
+  if (opened === "reused") {
+    return {
+      kind: "play",
+      reply: `Metto ${video.title} nella finestra di Brave già aperta, così il video di prima si ferma. Brave resta minimizzato.`,
+    };
+  }
+  return { kind: "play", reply: `Apro ${video.title} su Brave, minimizzato.` };
 }
 
 async function sendMessage(intent, env) {

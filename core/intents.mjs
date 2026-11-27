@@ -4,6 +4,7 @@ export function parseFollowUp(input, previousAssistant, previousUser, now = new 
   const pending = pendingKind(previousAssistant);
   if (!pending) return null;
   const text = normalize(input);
+  if (pending === "video") return parseVideoChoice(text, previousUser);
   const when = extractWhen(text, now, timeZone);
   if (!when) return null;
   if (pending === "alarm") {
@@ -17,8 +18,27 @@ export function parseFollowUp(input, previousAssistant, previousUser, now = new 
 function pendingKind(previousAssistant) {
   const text = normalize(previousAssistant);
   if (!text) return null;
+  if (text.startsWith("quale video")) return "video";
   if (text.startsWith("a che ora e l'evento") || text.startsWith("a che ora e l evento")) return "event";
   if (text.startsWith("a che ora")) return "alarm";
+  return null;
+}
+
+function parseVideoChoice(text, previousUser) {
+  const index = videoIndex(text);
+  if (index != null) {
+    const previous = parsePlay(normalize(previousUser || ""));
+    if (!previous || previous.type !== "play") return { type: "need_track" };
+    return { type: "play", query: previous.query, pick: index };
+  }
+  const query = text.replace(/^(?:quello|quella)\s+(?:di|dei|delle|del|della|degli)\s+/, "").trim();
+  return parsePlay(`riproduci ${query}`);
+}
+
+function videoIndex(text) {
+  if (/^(?:1|il primo|la prima|primo|prima)$/.test(text)) return 0;
+  if (/^(?:2|il secondo|la seconda|secondo|seconda)$/.test(text)) return 1;
+  if (/^(?:3|il terzo|la terza|terzo|terza)$/.test(text)) return 2;
   return null;
 }
 
@@ -67,7 +87,57 @@ export function parseIntent(input, now = new Date(), timeZone = "Europe/Rome") {
     return { type: "add_event", at: when.at.toISOString(), title, guests };
   }
 
+  const note = parseNote(text, raw);
+  if (note) return note;
+
+  const play = parsePlay(text);
+  if (play) return play;
+
   return { type: "chat", text: raw };
+}
+
+function parseNote(text, raw) {
+  if (/^(?:cosa ricordi|che cosa ricordi|mostra le note|elenco note)\b/.test(text)) return { type: "list_notes" };
+  const read = text.match(/^(?:leggi|apri) (?:la )?nota (.+)$/);
+  if (read) return { type: "read_note", title: read[1].replace(/\.md$/, "").trim() };
+
+  const source = String(raw || "").trim();
+  const remember = source.match(/^(?:per favore[, ]+|puoi )?(?:ricorda(?:ti)?|memorizza|annota|segna che)\s+(?:che\s+)?([\s\S]+)$/i);
+  if (remember && !/^(?:una |la )?nota\b/i.test(remember[1])) {
+    return { type: "save_note", title: "", body: remember[1].trim() };
+  }
+
+  if (/^(?:scrivi|salva|crea) (?:una |la )?nota\b/.test(text)) {
+    const quoted = source.match(/["“”«»']([^"“”«»']{1,80})["“”«»']/);
+    if (quoted) {
+      const after = source.slice(source.indexOf(quoted[0]) + quoted[0].length).replace(/^[\s:–-]+/, "").trim();
+      if (!after) return { type: "need_note" };
+      return { type: "save_note", title: quoted[1].trim(), body: after };
+    }
+    const rest = source.replace(/^(?:scrivi|salva|crea)\s+(?:una\s+|la\s+)?nota(?:\s+chiamata|\s+dal titolo|\s+intitolata)?\s+/i, "");
+    const parts = rest.split(/\s*:\s+/);
+    if (parts.length < 2 || !parts[0].trim() || !parts[1].trim()) return { type: "need_note" };
+    return { type: "save_note", title: parts[0].trim(), body: parts.slice(1).join(": ").trim() };
+  }
+  return null;
+}
+
+const VAGUE_TRACK = new Set(["musica", "canzone", "canzoni", "brano", "video", "qualcosa", "youtube", "song", "music"]);
+
+function parsePlay(text) {
+  const match = text.match(
+    /^(?:per favore[, ]+|puoi |vorrei |mi )?(?:fammi sentire|riproduci|suona|ascolta|play)\b\s*(.*)$/,
+  );
+  if (!match) return null;
+  let query = match[1].replace(/^(?:(?:su youtube|su yt|la|il|lo|un|una|canzone|brano|video|di)\s+)+/, "").trim();
+  query = query.replace(/^["']+|["']+$/g, "").trim();
+  if (!query || isVagueTrack(query)) return { type: "need_track" };
+  return { type: "play", query };
+}
+
+function isVagueTrack(query) {
+  const words = query.split(/\s+/).filter(Boolean);
+  return words.every((word) => VAGUE_TRACK.has(word));
 }
 
 function parseSend(text) {
