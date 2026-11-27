@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { googleConnectionLive, listUpcoming } from "../../../../core/google.mjs";
 import { ollamaHealthy } from "../../../../core/ollama.mjs";
+import { tailscaleInfo } from "../../../../core/tailscale.mjs";
 import { lanAddresses, loadCasa } from "../../../../core/worker.mjs";
 import { isAuthorized, missingToken, unauthorized } from "@/lib/auth";
 
@@ -44,6 +45,7 @@ export async function GET(request: Request) {
     model: ollama.model,
     pulled: Boolean(ollama.pulled),
     addresses: lanAddresses(port),
+    tailscaleUrl: (await tailscaleInfo(port)).url,
     telegram,
     whatsappNotify: Boolean(process.env.WHATSAPP_NOTIFY_TO),
     googleConnected: await googleConnectionLive(process.env),

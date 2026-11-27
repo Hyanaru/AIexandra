@@ -118,9 +118,11 @@ Inserisci il valore di `APP_TOKEN`. Per spegnere A.I.exandra, nella finestra di 
 
 Se lo script dice che Ollama non è nel PATH, installa Ollama, apri una PowerShell nuova e rilancia. Se il telefono non si collega, rilancia lo script da una PowerShell aperta come amministratore, così può creare la regola firewall `A.I.exandra 47821`.
 
-## 5. Dal telefono, stessa Wi-Fi
+## 5. Dal telefono
 
-Nella scheda Agenda compare un indirizzo del tipo `http://192.168.1.20:47821`. Aprilo dal telefono e inserisci lo stesso `APP_TOKEN`. Telefono e portatile devono essere sulla stessa rete.
+Nella scheda Agenda compare un indirizzo del tipo `http://192.168.1.20:47821`. Aprilo dal telefono e inserisci lo stesso `APP_TOKEN`. Per questo indirizzo, telefono e portatile devono essere sulla stessa rete.
+
+Fuori casa serve Tailscale. Sul portatile, alla prima apertura, accedi con un account Tailscale. Sul telefono installa l’app Tailscale e accedi con lo stesso account. Con l’app accesa apri `http://aiexandra.it`: il nome punta al portatile attraverso Tailscale. Resta visibile solo ai dispositivi di quell’account, e chiede comunque `APP_TOKEN`.
 
 Il calendario del telefono può iscriversi a:
 

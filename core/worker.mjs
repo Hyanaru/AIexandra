@@ -11,6 +11,7 @@ import {
 } from "./telegram-inbox.mjs";
 import { formatWhen } from "./time.mjs";
 import { HOME_NAME, preferredLanIp, startLocalName } from "./local-name.mjs";
+import { isTailnetIp, publishTailscale } from "./tailscale.mjs";
 
 export function loadCasa(env = process.env) {
   const timeZone = env.TZ || "Europe/Rome";
@@ -24,7 +25,9 @@ export function lanAddresses(port) {
   const addresses = [];
   for (const entries of Object.values(os.networkInterfaces())) {
     for (const entry of entries || []) {
-      if (entry.family === "IPv4" && !entry.internal) addresses.push(`http://${entry.address}:${port}`);
+      if (entry.family === "IPv4" && !entry.internal && !isTailnetIp(entry.address)) {
+        addresses.push(`http://${entry.address}:${port}`);
+      }
     }
   }
   return addresses;
@@ -51,6 +54,13 @@ export function startWorker(env = process.env) {
   console.log(`[casa] nel browser: http://${HOME_NAME}`);
   console.log(`[casa] DNS del telefono: ${lan || "nessun indirizzo Wi-Fi"}`);
   console.log(`[casa] dal telefono, stessa rete: ${(addresses.find((item) => item.includes(lan)) || addresses[0] || `http://127.0.0.1:${port}`)}`);
+  publishTailscale(port, env)
+    .then((info) => {
+      if (info.url) console.log(`[casa] dal telefono, con Tailscale: ${info.url}`);
+      else if (info.authUrl) console.log(`[casa] Tailscale chiede l'accesso: ${info.authUrl}`);
+      else console.log("[casa] Tailscale non è collegato");
+    })
+    .catch((error) => console.error("[casa] tailscale", error));
   return globalThis.__casaWorker;
 }
 

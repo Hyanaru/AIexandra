@@ -13,6 +13,7 @@ type Status = {
   model: string;
   pulled: boolean;
   addresses: string[];
+  tailscaleUrl?: string;
   telegram: "direct" | "openclaw" | "off";
   googleConnected?: boolean;
   googleEmail?: string;
@@ -168,6 +169,7 @@ export function AlexandraHome() {
             alarms={agenda?.alarms || []}
             events={agenda?.events || []}
             addresses={status?.addresses || []}
+            tailscaleUrl={status?.tailscaleUrl || ""}
             telegramLabel={telegramLabel}
             googleConnected={Boolean(status?.googleConnected)}
             googleEmail={status?.googleEmail || "tuo@gmail.com"}
@@ -252,6 +254,7 @@ function Agenda({
   alarms,
   events,
   addresses,
+  tailscaleUrl,
   telegramLabel,
   googleConnected,
   googleEmail,
@@ -260,6 +263,7 @@ function Agenda({
   alarms: Alarm[];
   events: EventItem[];
   addresses: string[];
+  tailscaleUrl: string;
   telegramLabel: string;
   googleConnected: boolean;
   googleEmail: string;
@@ -325,7 +329,11 @@ function Agenda({
         <p>{telegramLabel}</p>
         <p className="mt-2">Nel browser, sul PC e sul telefono:</p>
         <p className="mt-1 text-[var(--ink)]">http://aiexandra.it</p>
-        <p className="mt-2">Sul telefono, nel Wi-Fi, imposta il DNS su {dnsHost(addresses)}. Poi apri lo stesso indirizzo.</p>
+        <p className="mt-2">Con l’app Tailscale accesa, anche fuori casa, apri lo stesso indirizzo.</p>
+        <p className="mt-2">Senza Tailscale, nel Wi-Fi di casa imposta il DNS su {dnsHost(addresses)}.</p>
+        {tailscaleUrl ? null : (
+          <p className="mt-2">Tailscale è spento. Accedi dal portatile, poi installa l’app sul telefono con lo stesso account.</p>
+        )}
         <p className="mt-2">Indirizzo numerico, se il nome non risponde:</p>
         {addresses.length === 0 ? (
           <p className="mt-1 text-[var(--ink)]">Apri questa pagina dall’indirizzo del portatile, porta 47821.</p>

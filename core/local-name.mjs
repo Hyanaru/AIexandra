@@ -2,6 +2,7 @@ import dgram from "node:dgram";
 import dns from "node:dns";
 import http from "node:http";
 import os from "node:os";
+import { isTailnetIp } from "./tailscale.mjs";
 
 export const HOME_NAME = "aiexandra.it";
 
@@ -14,7 +15,9 @@ export function preferredLanIp() {
   const found = [];
   for (const entries of Object.values(os.networkInterfaces())) {
     for (const entry of entries || []) {
-      if (entry.family === "IPv4" && !entry.internal && !entry.address.startsWith("169.254.")) found.push(entry.address);
+      if (entry.family === "IPv4" && !entry.internal && !entry.address.startsWith("169.254.") && !isTailnetIp(entry.address)) {
+        found.push(entry.address);
+      }
     }
   }
   return (
@@ -134,7 +137,7 @@ function startNameServer() {
   for (const address of dnsBindAddresses()) {
     const socket = dgram.createSocket("udp4");
     socket.on("message", (message, rinfo) => {
-      if (!isPrivate(rinfo.address) || message.length < 16) return;
+      if (!allowsDnsClient(rinfo.address) || message.length < 16) return;
       const { name, end } = readDnsName(message, 12);
       if (end + 4 > message.length) return;
       if (isHomeName(name)) {
@@ -158,11 +161,24 @@ function startNameServer() {
   return { sockets, upstream };
 }
 
-function dnsBindAddresses() {
+export function dnsBindAddresses(ipv4s = localIpv4()) {
   const addresses = ["127.0.0.1"];
-  const lan = preferredLanIp();
+  const lan = pickLan(ipv4s);
   if (lan) addresses.push(lan);
-  return addresses;
+  for (const ip of ipv4s) {
+    if (isTailnetIp(ip)) addresses.push(ip);
+  }
+  return [...new Set(addresses)];
+}
+
+function localIpv4() {
+  const found = [];
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries || []) {
+      if (entry.family === "IPv4" && !entry.internal) found.push(entry.address);
+    }
+  }
+  return found;
 }
 
 function upstreamDns() {
@@ -171,11 +187,22 @@ function upstreamDns() {
   return servers.find((item) => item.includes(".") && !own.has(item)) || "1.1.1.1";
 }
 
-function isPrivate(address) {
+export function allowsDnsClient(address) {
   return (
     address === "127.0.0.1" ||
+    isTailnetIp(address) ||
     address.startsWith("192.168.") ||
     address.startsWith("10.") ||
     /^172\.(1[6-9]|2\d|3[0-1])\./.test(address)
+  );
+}
+
+function pickLan(ipv4s) {
+  const found = ipv4s.filter((ip) => !ip.startsWith("169.254.") && !isTailnetIp(ip) && ip !== "127.0.0.1");
+  return (
+    found.find((ip) => ip.startsWith("192.168.")) ||
+    found.find((ip) => ip.startsWith("10.")) ||
+    found.find((ip) => /^172\.(1[6-9]|2\d|3[0-1])\./.test(ip)) ||
+    ""
   );
 }
