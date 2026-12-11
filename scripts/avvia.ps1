@@ -1,7 +1,8 @@
 $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 if (-not $ProjectRoot) {
-  $ProjectRoot = "C:\percorso\AIexandra"
+  Write-Host "Lancia questo script con il percorso completo del file."
+  exit 1
 }
 
 if (-not (Test-Path (Join-Path $ProjectRoot "package.json"))) {

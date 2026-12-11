@@ -4,13 +4,7 @@ Dashboard sul portatile con RTX 3050 da 4 GB. La chat parla con Qwen 2.5 3B tram
 
 Il portatile deve restare acceso e collegato all’alimentatore. Una sveglia di A.I.exandra non è la sveglia di Android: arriva nella dashboard e, se li hai collegati, su Telegram o WhatsApp.
 
-La cartella del progetto su questo PC è:
-
-```text
-C:\percorso\AIexandra
-```
-
-I comandi qui sotto usano quel percorso. La finestra di PowerShell che avvia il programma va lasciata aperta.
+Apri PowerShell nella cartella del progetto. I comandi qui sotto partono da lì. La finestra che avvia il programma va lasciata aperta.
 
 ## Cosa sa fare
 
@@ -60,18 +54,16 @@ ollama --version
 ## 2. Controlla la cartella
 
 ```powershell
-cd "C:\percorso\AIexandra"
 dir package.json
 ```
 
-Deve comparire `package.json`. Se PowerShell dice che il percorso non esiste, crea la cartella sul Desktop e mettici i file del progetto prima di continuare. OneDrive a volte blocca i file mentre sincronizza: se `npm install` fallisce con un errore di file in uso, metti in pausa la sincronizzazione di quella cartella e rilancia.
+Deve comparire `package.json`. Se PowerShell non lo trova, sei nella cartella sbagliata. Se `npm install` fallisce con un errore di file in uso e la cartella è sincronizzata, metti in pausa la sincronizzazione e rilancia.
 
 ## 3. Crea il file .env
 
 Il file esempio è `.env.example`, nella stessa cartella. Non contiene segreti veri.
 
 ```powershell
-cd "C:\percorso\AIexandra"
 Copy-Item .env.example .env
 notepad .env
 ```
@@ -86,7 +78,7 @@ Salva e chiudi il Blocco note. Come minimo cambia `APP_TOKEN`: è il codice dell
 | `OLLAMA_NUM_CTX` | Memoria di contesto. Su 4 GB di VRAM resta 4096. | `4096` |
 | `PORT` | Porta della dashboard. | `47821` |
 | `TZ` | Fuso di sveglie ed eventi. | `Europe/Rome` |
-| `AIEXANDRA_DATA_PATH` | File JSON di sveglie, eventi e messaggi. | `C:/percorso/AIexandra/data/aiexandra.json` |
+| `AIEXANDRA_DATA_PATH` | File JSON di sveglie, eventi e messaggi. | `data/aiexandra.json` |
 | `TELEGRAM_BOT_TOKEN` | Token del bot, da `@BotFather`. Vuoto se non usi Telegram. | vuoto |
 | `TELEGRAM_ALLOWED_USER_IDS` | Id numerici autorizzati, separati da virgola. | vuoto |
 | `TELEGRAM_TRANSPORT` | `direct` lo legge A.I.exandra. `openclaw` lo legge OpenClaw. | `direct` |
@@ -101,7 +93,7 @@ Se cambi `APP_TOKEN` o un’altra variabile, ferma la finestra con Ctrl+C e rila
 ## 4. Primo avvio e avvii successivi
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "C:\percorso\AIexandra\scripts\avvia.ps1"
+powershell -ExecutionPolicy Bypass -File .\scripts\avvia.ps1
 ```
 
 Lo script entra in quella cartella, crea `.env` dal file esempio se manca, installa le dipendenze, scarica `qwen2.5:3b`, apre la porta TCP 47821 nel firewall di Windows e avvia la dashboard. La prima volta il download del modello richiede alcuni minuti.
@@ -166,7 +158,6 @@ WhatsApp non parte da solo. Serve OpenClaw, un QR e un numero. Meglio un numero 
 In una seconda finestra di PowerShell:
 
 ```powershell
-cd "C:\percorso\AIexandra"
 npm install -g openclaw
 node scripts/configura-openclaw.mjs
 openclaw plugins install @openclaw/whatsapp
