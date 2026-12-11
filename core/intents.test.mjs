@@ -145,6 +145,45 @@ test("riproduci papercut è una ricerca, senza titolo chiede il brano", () => {
   assert.equal(parseIntent("metti una sveglia alle 7:30", now, TZ).type, "add_alarm");
 });
 
+test("ferma e pausa fermano la musica, non una sveglia", () => {
+  for (const phrase of [
+    "ferma",
+    "pausa",
+    "stop",
+    "stoppa",
+    "interrompi",
+    "metti in pausa",
+    "puoi fermare la musica",
+    "ferma il video",
+    "pausa youtube",
+    "basta musica",
+    "mettila in pausa",
+  ]) {
+    assert.equal(parseIntent(phrase, now, TZ).type, "pause_media", phrase);
+  }
+  assert.equal(parseIntent("ferma la sveglia delle 7", now, TZ).type, "chat");
+  assert.equal(parseIntent("riproduci papercut", now, TZ).type, "play");
+});
+
+test("riprendi fa ripartire la musica, continua da sola resta chat", () => {
+  for (const phrase of [
+    "riprendi",
+    "riprendi la musica",
+    "fai ripartire",
+    "fallo ripartire",
+    "puoi farla ripartire",
+    "togli la pausa",
+    "continua il video",
+    "riproduci ancora",
+    "rimetti la musica",
+  ]) {
+    assert.equal(parseIntent(phrase, now, TZ).type, "resume_media", phrase);
+  }
+  assert.equal(parseIntent("continua", now, TZ).type, "chat");
+  assert.equal(parseIntent("continua a parlare", now, TZ).type, "chat");
+  assert.equal(parseIntent("pausa", now, TZ).type, "pause_media");
+});
+
 test("ricorda e scrivi una nota nel vault", () => {
   assert.deepEqual(parseIntent("ricorda che domani porto il pane", now, TZ), {
     type: "save_note",

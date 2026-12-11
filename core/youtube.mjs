@@ -137,6 +137,28 @@ export function isYoutubeWindowTitle(title) {
   return /youtube/i.test(String(title || ""));
 }
 
+export function pauseYoutube() {
+  return controlYoutube("pause");
+}
+
+export function resumeYoutube() {
+  return controlYoutube("play");
+}
+
+function controlYoutube(action) {
+  if (process.platform !== "win32") return Promise.resolve(false);
+  const bundled = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts", "pausa-youtube.ps1");
+  const script = fs.existsSync(path.join(process.cwd(), "scripts", "pausa-youtube.ps1"))
+    ? path.join(process.cwd(), "scripts", "pausa-youtube.ps1")
+    : bundled;
+  return runBraveScript(script, { AIEX_YOUTUBE_ACTION: action }, 8000).then((code) => {
+    if (code === 0) return action === "play" ? "resumed" : "paused";
+    if (code === 5) return "already";
+    if (code === 3) return "idle";
+    return false;
+  });
+}
+
 export function openBrowser(url, env = process.env) {
   const target = String(url || "");
   if (!/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(target)) return Promise.resolve(false);
@@ -151,25 +173,30 @@ function reuseYoutubeWindow(url, brave) {
   const script = fs.existsSync(path.join(process.cwd(), "scripts", "riusa-brave.ps1"))
     ? path.join(process.cwd(), "scripts", "riusa-brave.ps1")
     : bundled;
+  return runBraveScript(script, { AIEX_YOUTUBE_URL: url, AIEX_BRAVE_EXE: brave }, 15000).then((code) => {
+    if (code === 0) return "reused";
+    if (code === 4) return "launched";
+    return false;
+  });
+}
+
+function runBraveScript(script, extraEnv, timeoutMs) {
   return new Promise((resolve) => {
-    const child = spawn(
-      "powershell.exe",
-      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script],
-      { windowsHide: true, env: { ...process.env, AIEX_YOUTUBE_URL: url, AIEX_BRAVE_EXE: brave } },
-    );
+    const child = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script], {
+      windowsHide: true,
+      env: { ...process.env, ...extraEnv },
+    });
     const timer = setTimeout(() => {
       child.kill();
       resolve(false);
-    }, 15000);
+    }, timeoutMs);
     child.on("error", () => {
       clearTimeout(timer);
       resolve(false);
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (code === 0) resolve("reused");
-      else if (code === 4) resolve("launched");
-      else resolve(false);
+      resolve(code);
     });
   });
 }

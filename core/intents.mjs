@@ -90,6 +90,12 @@ export function parseIntent(input, now = new Date(), timeZone = "Europe/Rome") {
   const note = parseNote(text, raw);
   if (note) return note;
 
+  const pause = parsePause(text);
+  if (pause) return pause;
+
+  const resume = parseResume(text);
+  if (resume) return resume;
+
   const play = parsePlay(text);
   if (play) return play;
 
@@ -123,6 +129,104 @@ function parseNote(text, raw) {
 }
 
 const VAGUE_TRACK = new Set(["musica", "canzone", "canzoni", "brano", "video", "qualcosa", "youtube", "song", "music"]);
+
+const PAUSE_LEAD = /^(?:per favore[, ]+|puoi |vorrei |mi )+/;
+const PAUSE_VERB =
+  /^(?:metti(?:la|lo)?(?:\s+in)?\s+pausa|mettere\s+in\s+pausa|pausa|pause|ferma(?:la|lo)?|fermare|stoppa(?:la|lo)?|stoppare|stop|interrompi|interrompere|basta)\b\s*(.*)$/;
+const PAUSE_BARE =
+  /^(?:metti(?:la|lo)?(?:\s+in)?\s+pausa|mettere\s+in\s+pausa|pausa|pause|ferma(?:la|lo)?|fermare|stoppa(?:la|lo)?|stoppare|stop|interrompi|interrompere)$/;
+const PAUSE_FILLER = new Set([
+  "la",
+  "il",
+  "lo",
+  "l",
+  "un",
+  "una",
+  "questa",
+  "questo",
+  "di",
+  "su",
+  "in",
+  "per",
+  "favore",
+  "adesso",
+  "ora",
+  "subito",
+  "the",
+  "musica",
+  "canzone",
+  "canzoni",
+  "brano",
+  "video",
+  "youtube",
+  "yt",
+  "audio",
+  "player",
+  "riproduzione",
+  "tutto",
+  "tutta",
+  "suonare",
+  "riprodurre",
+  "ascoltare",
+  "music",
+  "song",
+]);
+const PAUSE_TOPIC = new Set([
+  "musica",
+  "canzone",
+  "canzoni",
+  "brano",
+  "video",
+  "youtube",
+  "yt",
+  "audio",
+  "player",
+  "riproduzione",
+  "tutto",
+  "tutta",
+  "suonare",
+  "riprodurre",
+  "ascoltare",
+  "music",
+  "song",
+]);
+
+const RESUME_LEAD = /^(?:per favore[, ]+|puoi |vorrei |fammi |mi )+/;
+const RESUME_VERB =
+  /^(?:(?:fammi sentire|riproduci|suona|ascolta|play)\s+(?:ancora|di nuovo|again)|riprendi(?:la|lo)?|riprendere|continua(?:la|lo)?|continuare|(?:falla|fallo|farla|farlo|fai|far)\s+ripartire|riparti(?:re)?|togli(?:\s+la)?\s+pausa|leva(?:\s+la)?\s+pausa|rimetti(?:la|lo)?)\b\s*(.*)$/;
+const RESUME_BARE =
+  /^(?:riprendi(?:la|lo)?|riprendere|(?:falla|fallo|farla|farlo|fai|far)\s+ripartire|riparti(?:re)?|togli(?:\s+la)?\s+pausa|leva(?:\s+la)?\s+pausa|rimetti(?:la|lo)?)$/;
+
+function parseResume(text) {
+  const rest = text.replace(RESUME_LEAD, "").trim();
+  const match = rest.match(RESUME_VERB);
+  if (!match) return null;
+  const tail = match[1].replace(/'/g, " ").replace(/\s+/g, " ").trim();
+  if (/\b(?:sveglia|evento|appuntamento|nota|messaggio|telegram|whatsapp)\b/.test(tail)) return null;
+  const words = tail ? tail.split(" ") : [];
+  if (words.some((word) => !PAUSE_FILLER.has(word))) return null;
+  const verb = rest.slice(0, rest.length - match[1].length).trim();
+  const again = /^(?:fammi sentire|riproduci|suona|ascolta|play)\s+(?:ancora|di nuovo|again)$/.test(verb);
+  const bare = RESUME_BARE.test(verb);
+  const aboutMedia = words.some((word) => PAUSE_TOPIC.has(word));
+  if (!bare && !again && !aboutMedia) return null;
+  return { type: "resume_media" };
+}
+
+function parsePause(text) {
+  const rest = text.replace(PAUSE_LEAD, "").trim();
+  const match = rest.match(PAUSE_VERB);
+  if (!match) return null;
+  const tail = match[1].replace(/'/g, " ").replace(/\s+/g, " ").trim();
+  if (/\b(?:sveglia|evento|appuntamento|nota|messaggio|telegram|whatsapp)\b/.test(tail)) return null;
+  const words = tail ? tail.split(" ") : [];
+  if (words.some((word) => !PAUSE_FILLER.has(word))) return null;
+  const verb = rest.slice(0, rest.length - match[1].length).trim();
+  const bare = PAUSE_BARE.test(verb);
+  const aboutMedia = words.some((word) => PAUSE_TOPIC.has(word));
+  if (!bare && !aboutMedia) return null;
+  return { type: "pause_media" };
+}
 
 function parsePlay(text) {
   const match = text.match(

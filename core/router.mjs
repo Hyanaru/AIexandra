@@ -5,7 +5,7 @@ import { parseFollowUp, parseIntent } from "./intents.mjs";
 import { cleanTarget, sendOpenClaw, sendTelegramDirect } from "./notify.mjs";
 import { formatWhen, zonedParts, zonedToDate } from "./time.mjs";
 import { listNoteFiles, memoryContext, readNote, saveNote, vaultRoot } from "./obsidian.mjs";
-import { chooseVideo, openBrowser, searchYoutube, watchUrl } from "./youtube.mjs";
+import { chooseVideo, openBrowser, pauseYoutube, resumeYoutube, searchYoutube, watchUrl } from "./youtube.mjs";
 
 export function createRouter({ store, actions, timeZone, env = process.env }) {
   return {
@@ -132,6 +132,10 @@ async function runIntent(intent, { actions, env, timeZone, store }) {
       return listVaultNotes(env);
     case "read_note":
       return readVaultNote(intent.title, env);
+    case "pause_media":
+      return pauseVideo();
+    case "resume_media":
+      return resumeVideo();
     case "play":
       return playTrack(intent);
     case "send":
@@ -164,6 +168,22 @@ async function readVaultNote(title, env) {
   if (!text) return { kind: "note", reply: `Non trovo la nota «${title}».` };
   const excerpt = text.trim().slice(0, 1200);
   return { kind: "note", reply: excerpt };
+}
+
+async function resumeVideo() {
+  const result = await resumeYoutube();
+  if (result === "resumed") return { kind: "play", reply: "Ho fatto ripartire YouTube." };
+  if (result === "already") return { kind: "play", reply: "YouTube è già in riproduzione." };
+  if (result === "idle") return { kind: "play", reply: "Su YouTube non c'è niente da far ripartire." };
+  return { kind: "play", reply: "Non riesco a far ripartire YouTube." };
+}
+
+async function pauseVideo() {
+  const result = await pauseYoutube();
+  if (result === "paused") return { kind: "play", reply: "Ho messo in pausa YouTube." };
+  if (result === "already") return { kind: "play", reply: "YouTube è già in pausa." };
+  if (result === "idle") return { kind: "play", reply: "Su YouTube non c'è niente in riproduzione." };
+  return { kind: "play", reply: "Non riesco a fermare YouTube." };
 }
 
 async function playTrack(intent) {
